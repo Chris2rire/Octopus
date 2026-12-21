@@ -29,7 +29,7 @@ async function main() {
         meter_readings, meters, equipment_moves, equipment_parts, contract_equipment, equipment,
         locations, technician_skills, certifications, technician_absences, technicians,
         sessions, user_sites, users, sites, equipment_families, failure_codes, task_list_steps, task_lists,
-        dashboard_layouts, saved_filters cascade;
+        dashboard_layouts, saved_filters, parts, part_stock, part_suppliers, suppliers, inventories, inventory_lines, stores cascade;
       alter sequence work_order_seq restart with 1;
       alter sequence work_request_seq restart with 1;
     `);
@@ -177,6 +177,54 @@ async function main() {
         values (${site.id}, ${eq[code]}, ${type}, ${title}, ${prio}, ${status}, ${due},
           ${status === "draft" ? null : daysAgo(-inDays, 8)}, ${mins}, ${who ? tech[who] : null},
           ${status === "in_progress" ? daysAgo(0, 7) : null}, ${uid.cmartin})`;
+    }
+
+    // Stock : magasins, articles, fournisseurs, stock initial et quelques mouvements
+    const store: Record<string, string> = {};
+    for (const [code, name, s] of [["MAG", "Magasin central", site.id], ["ATL", "Armoire atelier", site.id], ["DEP", "Magasin du dépôt", site2.id]] as const) {
+      const [r] = await tx`insert into stores (site_id, code, name) values (${s}, ${code}, ${name}) returning id`;
+      store[code] = r.id;
+    }
+    const [sup1] = await tx`insert into suppliers (name, contact_name, email, phone) values ('Rouleco Industrie', 'Service commercial', 'commandes@rouleco.example', '04 75 00 00 01') returning id`;
+    const [sup2] = await tx`insert into suppliers (name, email) values ('ElecPro Distribution', 'agence@elecpro.example') returning id`;
+    const part: Record<string, string> = {};
+    // référence, désignation, unité, critique, coût (centimes), [magasin, quantité, seuil, réappro, emplacement][], fournisseur
+    const parts: [string, string, string, boolean, number, [string, number, number, number, string][], string | null][] = [
+      ["ROU-6205-2RS", "Roulement à billes 6205-2RS", "u", false, 840, [["MAG", 12, 4, 10, "A-01-02"], ["ATL", 2, 0, 0, "Tiroir 1"]], sup1.id],
+      ["COUR-SPZ-1250", "Courroie trapézoïdale SPZ 1250", "u", true, 1890, [["MAG", 1, 2, 4, "B-03-01"]], sup1.id],
+      ["JOINT-SPI-40", "Joint à lèvre 40 x 62 x 8", "u", false, 420, [["MAG", 6, 2, 6, "A-02-05"]], sup1.id],
+      ["FILT-AIR-CMP", "Filtre à air de compresseur", "u", false, 3650, [["MAG", 3, 1, 2, "C-01-01"]], null],
+      ["HUILE-ISO46", "Huile hydraulique ISO VG 46", "L", false, 520, [["MAG", 60, 20, 60, "Local huiles"], ["DEP", 20, 0, 0, "Rack 2"]], null],
+      ["GRAISSE-EP2", "Graisse EP2, cartouche 400 g", "u", false, 690, [["ATL", 8, 3, 12, "Étagère haute"]], null],
+      ["FUS-10A-GG", "Fusible 10 A gG 10 x 38", "u", false, 95, [["MAG", 40, 10, 50, "E-01-01"]], sup2.id],
+      ["CONT-LC1D18", "Contacteur 18 A, bobine 24 V", "u", true, 6400, [["MAG", 0, 1, 2, "E-02-03"]], sup2.id],
+      ["CAPT-IND-M18", "Détecteur inductif M18, PNP", "u", false, 4800, [["MAG", 4, 2, 4, "E-03-01"]], sup2.id],
+      ["LED-T8-120", "Tube LED T8, 120 cm", "u", false, 1150, [["MAG", 18, 6, 20, "F-01-01"]], sup2.id],
+    ];
+    for (const [ref, name, unit, critical, cost, stocks, supplier] of parts) {
+      const [r] = await tx`insert into parts (reference, name, unit, is_critical, avg_cost_cents) values (${ref}, ${name}, ${unit}, ${critical}, ${cost}) returning id`;
+      part[ref] = r.id;
+      for (const [st, q, min, reorder, bin] of stocks) {
+        await tx`insert into part_stock (part_id, store_id, quantity, min_quantity, reorder_quantity, bin) values (${r.id}, ${store[st]}, ${q}, ${min}, ${reorder}, ${bin})`;
+        if (q > 0) await tx`insert into stock_movements (part_id, store_id, kind, quantity, unit_cost_cents, comment, moved_by, moved_at)
+                            values (${r.id}, ${store[st]}, 'in', ${q}, ${cost}, 'Stock initial', ${uid.admin}, ${daysAgo(60, 9)})`;
+      }
+      if (supplier) await tx`insert into part_suppliers (part_id, supplier_id, supplier_ref, price_cents, lead_time_days, is_preferred)
+                             values (${r.id}, ${supplier}, ${"F-" + ref}, ${Math.round(cost * 1.05)}, 5, true)`;
+    }
+    // Nomenclature
+    for (const [code, ref, q] of [["VNT-031", "COUR-SPZ-1250", 2], ["MLX-002", "ROU-6205-2RS", 4], ["PMP-012", "JOINT-SPI-40", 1], ["PMP-012", "ROU-6205-2RS", 2], ["CMP-001", "FILT-AIR-CMP", 1], ["CMP-001", "HUILE-ISO46", 8]] as const) {
+      if (eq[code]) await tx`insert into equipment_parts (equipment_id, part_id, quantity) values (${eq[code]}, ${part[ref]}, ${q})`;
+    }
+    // Sortie de deux joints sur le BT en cours de la pompe (le stock seedé tient déjà compte de cette sortie : 8 - 2 = 6)
+    const [woPump] = await tx`select id from work_orders where status = 'in_progress' and equipment_id = ${eq["PMP-012"] ?? null} limit 1`;
+    if (woPump) {
+      await tx`update part_stock set quantity = quantity + 2 where part_id = ${part["JOINT-SPI-40"]} and store_id = ${store.MAG}`;
+      await tx`update stock_movements set quantity = quantity + 2 where part_id = ${part["JOINT-SPI-40"]} and kind = 'in'`;
+      await tx`insert into stock_movements (part_id, store_id, kind, quantity, unit_cost_cents, work_order_id, moved_by, moved_at)
+               values (${part["JOINT-SPI-40"]}, ${store.MAG}, 'out', -2, 420, ${woPump.id}, ${uid.kbenali}, ${daysAgo(0, 8)})`;
+      await tx`update part_stock set quantity = quantity - 2 where part_id = ${part["JOINT-SPI-40"]} and store_id = ${store.MAG}`;
+      await tx`update work_orders set parts_cost_cents = 840 where id = ${woPump.id}`;
     }
 
     // Absences (pour le planning)

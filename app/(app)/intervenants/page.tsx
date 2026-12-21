@@ -68,7 +68,7 @@ export default async function TechniciansPage({ searchParams }: { searchParams: 
         </EmptyState>
       ) : (
         <>
-          <div className="overflow-x-auto rounded-lg border border-border bg-bg max-md:hidden">
+          <div className="relative overflow-x-auto rounded-lg border border-border bg-bg max-md:hidden">
             <table className="w-full border-collapse text-base">
               <caption className="sr-only">Liste des intervenants</caption>
               <thead className="bg-surface text-left text-sm text-muted">

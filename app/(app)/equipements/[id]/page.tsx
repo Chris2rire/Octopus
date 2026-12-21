@@ -3,11 +3,12 @@ import { notFound } from "next/navigation";
 import { ClipboardList, Inbox, MoveRight, Pencil, Plus } from "lucide-react";
 import { can, requirePermission } from "@/lib/auth";
 import { equipmentHistory, getEquipment } from "@/lib/data/equipment";
+import { equipmentParts } from "@/lib/data/stock";
 import { Button } from "@/components/ui/button";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Breadcrumb, Card, DescriptionList, EmptyState } from "@/components/ui/display";
 import { Tabs } from "@/components/ui/overlays";
-import { criticalityLabel, equipmentStatusLabel, fmtDate, fmtDateTime, fmtMinutes, fmtMoney, woTypeLabel } from "@/lib/format";
+import { criticalityLabel, equipmentStatusLabel, fmtDate, fmtDateTime, fmtMinutes, fmtMoney, fmtQty, woTypeLabel } from "@/lib/format";
 import { cn } from "@/lib/cn";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
@@ -25,6 +26,8 @@ export default async function EquipmentDetailPage({ params, searchParams }: { pa
   const history = await equipmentHistory(e.id);
   const closed = history.filter((h) => h.kind === "wo_closed");
   const canEdit = can(user, "equipment", "update");
+  const canSeeParts = can(user, "stock", "read");
+  const parts = canSeeParts ? await equipmentParts(user, id) : [];
 
   return (
     <div className="flex flex-col gap-5">
@@ -142,7 +145,31 @@ export default async function EquipmentDetailPage({ params, searchParams }: { pa
                 ),
             },
             { value: "preventif", label: "Préventif", disabled: true, content: null },
-            { value: "pieces", label: "Pièces", disabled: true, content: null },
+            {
+              value: "pieces",
+              label: "Pièces",
+              count: parts.length || undefined,
+              disabled: !canSeeParts,
+              content: parts.length === 0 ? (
+                <p className="py-4 text-base text-muted">
+                  Aucune pièce associée. Associez des pièces depuis la fiche d&apos;un article (section « Équipements qui utilisent cette pièce »).
+                </p>
+              ) : (
+                <ul className="divide-y divide-border">
+                  {parts.map((p) => (
+                    <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                      <Link href={`/articles/${p.id}`} className="min-w-0 hover:underline">
+                        <span className="font-mono text-sm">{p.reference}</span> {p.name}
+                      </Link>
+                      <span className="text-sm text-muted tabular">
+                        {fmtQty(p.quantity)} {p.unit} sur l&apos;équipement ·{" "}
+                        <span className={p.stock > 0 ? undefined : "font-medium text-danger"}>{p.stock > 0 ? `${fmtQty(p.stock)} ${p.unit} en stock` : "en rupture"}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ),
+            },
             { value: "documents", label: "Documents", disabled: true, content: null },
           ]}
         />

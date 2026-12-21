@@ -1,9 +1,170 @@
-import { StubPage } from "@/components/stub-page";
-import { requirePermission } from "@/lib/auth";
+import Link from "next/link";
+import { ArrowLeftRight, Package, Plus, Search, Warehouse } from "lucide-react";
+import { can, requirePermission } from "@/lib/auth";
+import { listParts, listStores, partsForPicker, storesFor, openWorkOrdersFor, type PartRow } from "@/lib/data/stock";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { EmptyState, PageHeader } from "@/components/ui/display";
+import { FilterLink } from "@/components/filter-link";
+import { MovementButton, type MovementKindInput } from "@/components/movement-dialog";
+import { fmtMoney, fmtQty } from "@/lib/format";
 
 export const metadata = { title: "Articles — Octopus" };
 
-export default async function Page() {
-  await requirePermission("stock", "read");
-  return <StubPage id="S18" title="Articles" description="Pièces détachées, stock par magasin et alertes de seuil." />;
+function Level({ p }: { p: PartRow }) {
+  if (!p.active) return <Badge tone="neutral">Désactivé</Badge>;
+  if (p.level === "none") return <span className="text-sm text-muted">Non stocké</span>;
+  if (p.level === "out") return <Badge tone="danger" dot>Rupture</Badge>;
+  if (p.level === "low") return <Badge tone="warning" dot>Sous le seuil</Badge>;
+  return <Badge tone="success" dot>En stock</Badge>;
+}
+
+export default async function PartsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string; magasin?: string; alerte?: string; critique?: string; inactifs?: string }>;
+}) {
+  const user = await requirePermission("stock", "read");
+  const sp = await searchParams;
+  const alert = sp.alerte === "rupture" || sp.alerte === "seuil" ? sp.alerte : undefined;
+  const canUpdate = can(user, "stock", "update");
+  const canMove = can(user, "stock", "create") || canUpdate;
+  const [rows, stores] = await Promise.all([
+    listParts(user, { q: sp.q, store: sp.magasin, alert, critical: sp.critique === "1", inactive: sp.inactifs === "1" }),
+    listStores(user),
+  ]);
+  const [pickerParts, dialogStores, wos] = canMove
+    ? await Promise.all([partsForPicker(user), storesFor(user), openWorkOrdersFor(user)])
+    : [[], [], []];
+  const kinds: MovementKindInput[] = canUpdate ? ["out", "return", "in", "transfer", "adjustment"] : ["out", "return"];
+  const keep = { q: sp.q, magasin: sp.magasin, alerte: sp.alerte, critique: sp.critique, inactifs: sp.inactifs };
+  const filtered = !!(sp.q || sp.magasin || alert || sp.critique || sp.inactifs);
+  const store = stores.find((s) => s.id === sp.magasin);
+
+  return (
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        title="Articles"
+        description="Pièces détachées et consommables : stock par magasin, seuils et alertes."
+        actions={
+          <>
+            <Button asChild variant="secondary">
+              <Link href="/parametres/magasins"><Warehouse /> Magasins</Link>
+            </Button>
+            {canMove && stores.length > 0 && (
+              <MovementButton
+                label="Mouvement"
+                icon={<ArrowLeftRight />}
+                variant="secondary"
+                kinds={kinds}
+                parts={pickerParts}
+                stores={dialogStores}
+                workOrders={wos}
+              />
+            )}
+            {canUpdate && (
+              <Button asChild>
+                <Link href="/articles/nouveau"><Plus /> Nouvel article</Link>
+              </Button>
+            )}
+          </>
+        }
+      />
+
+      <div className="flex flex-wrap items-center gap-2">
+        <form className="relative w-full max-w-sm" role="search">
+          <label className="sr-only" htmlFor="part-q">Rechercher un article</label>
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
+          <input
+            id="part-q"
+            name="q"
+            defaultValue={sp.q}
+            placeholder="Référence, désignation, code-barres"
+            className="h-9 w-full rounded-md border border-border-input bg-bg pl-9 pr-3 text-base max-lg:h-11"
+          />
+          {Object.entries(keep).filter(([k, v]) => k !== "q" && v).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+        </form>
+        <FilterLink param="alerte" value="seuil" label="Sous le seuil" current={sp.alerte} extra={{ ...keep, alerte: undefined }} />
+        <FilterLink param="alerte" value="rupture" label="En rupture" current={sp.alerte} extra={{ ...keep, alerte: undefined }} />
+        <FilterLink param="critique" value="1" label="Critiques" current={sp.critique} extra={{ ...keep, critique: undefined }} />
+        <FilterLink param="inactifs" value="1" label="Désactivés" current={sp.inactifs} extra={{ ...keep, inactifs: undefined }} />
+        {stores.length > 1 &&
+          stores.map((s) => (
+            <FilterLink key={s.id} param="magasin" value={s.id} label={s.code} current={sp.magasin} extra={{ ...keep, magasin: undefined }} />
+          ))}
+      </div>
+
+      {stores.length === 0 ? (
+        <EmptyState icon={<Warehouse />} title="Aucun magasin">
+          Commencez par créer un magasin (bouton Magasins), puis ajoutez vos articles.
+        </EmptyState>
+      ) : rows.length === 0 ? (
+        <EmptyState
+          icon={<Package />}
+          title={filtered ? "Aucun article ne correspond" : "Aucun article"}
+          action={filtered ? <Button asChild variant="secondary"><Link href="/articles">Effacer les filtres</Link></Button> : undefined}
+        >
+          {filtered ? "Modifiez la recherche ou retirez un filtre." : "Ajoutez vos pièces détachées pour suivre leur stock et les sortir sur les bons de travail."}
+        </EmptyState>
+      ) : (
+        <>
+          <p className="text-sm text-muted" aria-live="polite">
+            {rows.length} article{rows.length > 1 ? "s" : ""}{store ? ` dans ${store.name}` : ""}
+            {rows.length >= 1000 && " (affichage limité aux 1 000 premiers : affinez la recherche)"}
+          </p>
+          <div className="relative overflow-x-auto rounded-lg border border-border bg-bg max-md:hidden">
+            <table className="w-full border-collapse text-base">
+              <caption className="sr-only">Liste des articles</caption>
+              <thead className="bg-surface text-left text-sm text-muted">
+                <tr className="border-b border-border">
+                  <th scope="col" className="px-3 py-2 font-medium">Référence</th>
+                  <th scope="col" className="px-3 py-2 font-medium">Désignation</th>
+                  <th scope="col" className="px-3 py-2 text-right font-medium">Stock</th>
+                  <th scope="col" className="px-3 py-2 font-medium">Par magasin</th>
+                  <th scope="col" className="px-3 py-2 text-right font-medium">Coût moyen</th>
+                  <th scope="col" className="px-3 py-2 font-medium">État</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((p) => (
+                  <tr key={p.id} className="border-b border-border last:border-b-0 hover:bg-surface">
+                    <td className="px-3 py-2.5 font-mono text-sm">
+                      <Link href={`/articles/${p.id}`} className="text-accent hover:underline">{p.reference}</Link>
+                    </td>
+                    <td className="px-3 py-2.5">
+                      {p.name}
+                      {p.isCritical && <Badge tone="danger" className="ml-2">Critique</Badge>}
+                    </td>
+                    <td className="px-3 py-2.5 text-right font-medium tabular">{p.isStocked ? `${fmtQty(p.totalQty)} ${p.unit}` : "—"}</td>
+                    <td className="px-3 py-2.5 text-sm text-muted">
+                      {p.stores.map((s) => `${s.code} ${fmtQty(s.qty)}`).join(" · ") || "—"}
+                    </td>
+                    <td className="px-3 py-2.5 text-right tabular">{p.avgCostCents ? fmtMoney(Math.round(p.avgCostCents)) : "—"}</td>
+                    <td className="px-3 py-2.5"><Level p={p} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <ul className="flex flex-col gap-2 md:hidden">
+            {rows.map((p) => (
+              <li key={p.id} className="rounded-lg border border-border bg-bg p-3">
+                <div className="flex items-start justify-between gap-2">
+                  <Link href={`/articles/${p.id}`} className="min-w-0 font-medium text-accent hover:underline">
+                    <span className="block font-mono text-sm">{p.reference}</span>
+                    <span className="block text-text">{p.name}</span>
+                  </Link>
+                  <span className="shrink-0 font-medium tabular">{p.isStocked ? `${fmtQty(p.totalQty)} ${p.unit}` : "—"}</span>
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <Level p={p} />
+                  {p.isCritical && <Badge tone="danger">Critique</Badge>}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
 }

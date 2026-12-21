@@ -8,6 +8,8 @@ import { Alert, Breadcrumb, Card, DescriptionList } from "@/components/ui/displa
 import { Badge, PriorityIndicator, StatusBadge } from "@/components/ui/badge";
 import { fmtDateTime, fmtMinutes, fmtMoney, toLocalInput, woTypeLabel } from "@/lib/format";
 import { EditWorkOrder, LaborPanel, ReportPanel, StatusActions } from "./wo-panels";
+import { WorkOrderPartsPanel } from "./parts-panel";
+import { equipmentParts, partsForPicker, storesFor, workOrderParts } from "@/lib/data/stock";
 
 export const metadata = { title: "Bon de travail — Octopus" };
 
@@ -37,6 +39,14 @@ export default async function WorkOrderPage({ params, searchParams }: { params: 
       where a.entity_type = 'work_order' and a.entity_id = ${w.id} order by a.at desc limit 30`,
   ]);
   const techOptions = techs.map((t) => ({ value: t.id, label: t.fullName }));
+  const canSeeParts = can(user, "stock", "read");
+  const canMoveParts = can(user, "stock", "create") || can(user, "stock", "update");
+  const [partMoves, pickerParts, siteStores, suggested] = await Promise.all([
+    canSeeParts || w.partsCostCents ? workOrderParts(w.id) : Promise.resolve([]),
+    canMoveParts && !locked ? partsForPicker(user, { siteId: w.siteId }) : Promise.resolve([]),
+    canMoveParts && !locked ? storesFor(user, { siteId: w.siteId }) : Promise.resolve([]),
+    canMoveParts && !locked && w.equipmentId ? equipmentParts(user, w.equipmentId) : Promise.resolve([]),
+  ]);
   const totalCost = w.laborCostCents + w.partsCostCents + w.subcontractCostCents;
 
   return (
@@ -91,6 +101,17 @@ export default async function WorkOrderPage({ params, searchParams }: { params: 
             canManageAll={manager}
             technicians={techOptions}
           />
+          {(canSeeParts || partMoves.length > 0) && (
+            <WorkOrderPartsPanel
+              movements={partMoves}
+              canMove={canMoveParts && siteStores.length > 0}
+              locked={locked}
+              parts={pickerParts}
+              stores={siteStores}
+              workOrder={{ id: w.id, number: w.number, title: w.title, siteId: w.siteId }}
+              suggested={suggested}
+            />
+          )}
           {locked ? (
             <Card title="Compte rendu">
               {w.report ? <p className="whitespace-pre-line break-words">{w.report}</p> : <p className="text-muted">Pas de compte rendu.</p>}
@@ -163,7 +184,7 @@ export default async function WorkOrderPage({ params, searchParams }: { params: 
             </ol>
           </Card>
           <p className="flex items-start gap-1.5 text-sm text-muted">
-            <Info className="mt-0.5 size-4 shrink-0" aria-hidden /> Pièces, opérations de gamme, sous-traitance, diagnostic et documents arrivent avec les prochains écrans.
+            <Info className="mt-0.5 size-4 shrink-0" aria-hidden /> Opérations de gamme, sous-traitance, diagnostic et documents arrivent avec les prochains écrans.
           </p>
         </div>
       </div>

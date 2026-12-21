@@ -20,6 +20,11 @@
 | S29 Recherche | 2026-12-17 | partiel | palette Ctrl+K | — |
 | S12 Planning | 2026-12-18 | fait | vue jour et mois, saisie des absences à l'écran, contrôle des habilitations | Glisser-déposer natif (pas de dnd-kit) + bouton « Planifier » pour le clavier et le tactile. Les journées sont calculées à l'heure de Paris. L'absence et la surcharge avertissent sans bloquer. Absences saisies dans S26. |
 | S26 Intervenants | 2026-12-18 | partiel | compétences et habilitations (avec date d'expiration) | Liste, fiche, création d'un intervenant sans compte, capacité par jour, absences. Une absence qui chevauche une autre est refusée ; les BT déjà prévus pendant l'absence sont signalés avec un lien pour replanifier. |
+| S22 Magasins | 2026-12-21 | fait | — | Code unique par site ; un magasin qui contient du stock ne peut pas être désactivé. |
+| S18 Articles | 2026-12-21 | fait | import Excel des articles | Filtres seuil, rupture, critiques, magasin ; compteur d'alertes dans le menu. |
+| S19 Fiche article | 2026-12-21 | fait | fournisseurs modifiables (avec les achats) | Stock et réglages par magasin, coût moyen pondéré, consommation sur 12 mois, nomenclature, derniers mouvements. |
+| S20 Mouvements | 2026-12-21 | fait | scan caméra | Entrée (CMUP), sortie libre ou sur BT, retour, transfert, correction motivée. Tout se fait dans une transaction avec verrous : testé avec 5 sorties simultanées. |
+| F06 Pièces sur le BT | 2026-12-21 | fait | — | Magasin proposé : le mieux fourni pour une sortie, celui de la sortie pour un retour. |
 | Mon compte | 2026-12-17 | fait | — | Changement de mot de passe. |
 | Import | 2026-12-18 | fait | import des pièces et des plans préventifs (avec ces écrans) | Équipements et historique des BT depuis Excel ou CSV : modèle téléchargeable, vérification « à blanc » (tout est calculé dans une transaction puis annulé), erreurs ligne par ligne, réimport sans doublon grâce à l'ancien n°. Les dates Excel arrivent en UTC : converties à l'heure de l'usine. |
 | Installation | 2026-12-17 | partiel | test réel de l'image Docker | Dockerfile, compose, Caddy (HTTPS), sauvegarde et guide sont écrits. Le mode autonome a été testé hors Docker (migrations, premier admin, démarrage, santé). L'image n'a pas pu être construite ici (Docker Hub inaccessible depuis l'environnement de travail). |

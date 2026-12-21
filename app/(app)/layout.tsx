@@ -1,6 +1,7 @@
 import { AppShell, type NavEntry } from "@/components/app-shell";
 import { can, requireUser, visibleSites, type Module } from "@/lib/auth";
 import { sql } from "@/lib/db";
+import { stockAlertCount } from "@/lib/data/stock";
 import { logoutAction } from "../(auth)/login/actions";
 
 export const dynamic = "force-dynamic";
@@ -36,12 +37,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         where status = 'new' and (${sites}::uuid[] is null or site_id = any(${sites}::uuid[]))`
     : [{ pending: 0 }];
 
+  const stockAlerts = can(user, "stock", "read") ? await stockAlertCount(user) : 0;
+
   const nav: NavEntry[] = NAV.filter((n) => {
     if (!n.module) return true;
     if (n.module === "work_requests") return can(user, n.module, "read") || can(user, n.module, "read_own");
     return can(user, n.module, "read");
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  }).map(({ module: _module, ...n }) => ({ ...n, count: n.href === "/demandes" && canValidate ? pending : undefined }));
+  }).map(({ module: _module, ...n }) => ({
+    ...n,
+    count: n.href === "/demandes" && canValidate ? pending : n.href === "/articles" && stockAlerts ? stockAlerts : undefined,
+  }));
 
   return (
     <AppShell

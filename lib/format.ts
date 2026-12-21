@@ -49,3 +49,12 @@ export function fromLocalInput(v: string): Date {
 export const criticalityLabel: Record<number, string> = { 1: "1 — Critique", 2: "2 — Importante", 3: "3 — Moyenne", 4: "4 — Faible" };
 export const equipmentStatusLabel: Record<string, string> = { active: "En service", stopped: "À l'arrêt", scrapped: "Réformé" };
 export const woTypeLabel: Record<string, string> = { corrective: "Correctif", preventive: "Préventif", regulatory: "Réglementaire", improvement: "Amélioration" };
+
+const qtyFmt = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 3 });
+/** Quantité de stock : « 12 », « 2,5 », « 0,125 ». */
+export const fmtQty = (n?: number | null) => (n == null ? "—" : qtyFmt.format(n));
+/** Saisie française « 1,5 » ou « 1 250,75 » vers un nombre (NaN si vide ou invalide). */
+export const parseDecimal = (v?: string | null) => (v?.trim() ? Number(v.trim().replace(/\s/g, "").replace(",", ".")) : NaN);
+export const movementKindLabel: Record<string, string> = {
+  in: "Entrée", out: "Sortie", return: "Retour", transfer_in: "Transfert (arrivée)", transfer_out: "Transfert (départ)", adjustment: "Correction",
+};
