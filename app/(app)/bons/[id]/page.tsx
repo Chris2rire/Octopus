@@ -75,7 +75,7 @@ export default async function WorkOrderPage({ params, searchParams }: { params: 
         <div className="flex flex-wrap items-center gap-2">
           <Button asChild variant="secondary">
             <Link href={`/fiche-bt/${w.id}`} target="_blank" rel="noopener">
-              <Printer /> Imprimer la fiche
+              <Printer /> Imprimer le BT
             </Link>
           </Button>
         {!locked && manager && (

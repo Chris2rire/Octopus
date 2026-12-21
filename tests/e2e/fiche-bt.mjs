@@ -19,7 +19,7 @@ await p.waitForURL((u) => !u.pathname.startsWith("/login"));
 await p.goto(BASE + "/bons?q=Graissage mensuel");
 await p.getByRole("row").filter({ hasText: "Graissage mensuel des paliers" }).getByRole("link", { name: /^BT-/ }).first().click();
 await p.waitForURL(/\/bons\/[0-9a-f-]{36}/);
-const [sheet] = await Promise.all([c.waitForEvent("page"), p.getByRole("link", { name: "Imprimer la fiche" }).click()]);
+const [sheet] = await Promise.all([c.waitForEvent("page"), p.getByRole("link", { name: "Imprimer le BT" }).click()]);
 sheet.on("pageerror", (e) => errors.push(e.message));
 await sheet.waitForLoadState("networkidle");
 assert(/\/fiche-bt\//.test(sheet.url()), "la fiche s'ouvre dans un nouvel onglet");
@@ -29,7 +29,7 @@ await sheet.getByText("1. Consigner le convoyeur").waitFor();
 await sheet.getByText("Ligne propre").waitFor();
 await sheet.getByText("Plan préventif").waitFor();
 await sheet.getByRole("button", { name: "Imprimer" }).waitFor();
-step("bouton « Imprimer la fiche » : nouvel onglet avec équipement, opérations, contrôles de fin et bouton Imprimer");
+step("bouton « Imprimer le BT » : nouvel onglet avec équipement, opérations, contrôles de fin et bouton Imprimer");
 
 await sheet.emulateMedia({ media: "print" });
 assert(!(await sheet.getByRole("button", { name: "Imprimer" }).isVisible()), "barre d'outils masquée à l'impression");
