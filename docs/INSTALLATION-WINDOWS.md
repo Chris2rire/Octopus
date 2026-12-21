@@ -133,6 +133,9 @@ powershell -ExecutionPolicy Bypass -File .\windows\restore.ps1 -File "C:\Octopus
 
 ## En cas de problème
 
+**« Cannot read properties of null (reading 'useContext') » pendant la compilation** : la compilation avait été lancée depuis un chemin écrit avec une autre casse que le vrai dossier (`C:\octopus` au lieu de `C:\Octopus`). Depuis la version du 21/12/2026, les scripts corrigent eux-mêmes la casse et repartent d'une compilation propre : relancez simplement la mise à jour.
+
+
 | symptôme | cause probable | solution |
 | --- | --- | --- |
 | « Node.js est introuvable » | PowerShell a été ouvert avant l'installation de Node.js. | Fermer puis rouvrir PowerShell en administrateur. |

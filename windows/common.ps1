@@ -1,6 +1,22 @@
 ﻿# Fonctions communes aux scripts d'installation Windows d'Octopus (PowerShell 5.1 ou plus récent).
 
-$Root = Split-Path -Parent $PSScriptRoot
+# Chemin avec la casse exacte du disque (C:\Octopus et non C:\octopus).
+# Windows ignore la casse, mais pas la compilation : avec « cd C:\octopus », webpack voit deux chemins
+# différents pour les mêmes fichiers, charge React deux fois et échoue
+# (« Cannot read properties of null (reading 'useContext') »).
+function Get-CanonicalPath([string]$Path) {
+    $full = [System.IO.Path]::GetFullPath($Path).TrimEnd('\')
+    $drive = [System.IO.Path]::GetPathRoot($full)
+    $result = $drive.ToUpperInvariant()
+    foreach ($part in $full.Substring($drive.Length).Split([char[]]@('\', '/'), [System.StringSplitOptions]::RemoveEmptyEntries)) {
+        $match = Get-ChildItem -LiteralPath $result -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -ieq $part } | Select-Object -First 1
+        if (-not $match) { return $full }
+        $result = Join-Path $result $match.Name
+    }
+    return $result
+}
+
+$Root = Get-CanonicalPath (Split-Path -Parent $PSScriptRoot)
 $ConfigFile = Join-Path $PSScriptRoot "octopus.env"
 $AppDir = Join-Path $Root ".next\standalone"
 $LogDir = Join-Path $Root "logs"
@@ -102,7 +118,9 @@ function Wait-Healthy([int]$Port, [int]$Seconds = 90) {
 
 # Compilation : dépendances, build Next.js en mode autonome, copie des fichiers statiques.
 function Build-Octopus {
-    Push-Location $Root
+    Push-Location -LiteralPath $Root
+    $savedCwd = [System.Environment]::CurrentDirectory
+    [System.Environment]::CurrentDirectory = $Root
     # NODE_ENV=production (lu dans octopus.env) ferait ignorer à npm les outils de compilation
     # (Tailwind, TypeScript…) : on le retire le temps de l'installation et de la compilation.
     $savedNodeEnv = $env:NODE_ENV
@@ -118,6 +136,9 @@ function Build-Octopus {
             throw "Les outils de compilation n'ont pas été installés (node_modules\@tailwindcss\postcss absent). Réglage npm « omit » actuel : [$omit]. Corrigez avec : npm config delete omit ; npm config delete production ; puis relancez ce script."
         }
         Write-Ok "Dépendances installées"
+        # Compilation toujours repartie de zéro : un ancien dossier .next (autre casse, version précédente) peut la perturber.
+        $nextDir = Join-Path $Root ".next"
+        if (Test-Path $nextDir) { Remove-Item -Recurse -Force $nextDir }
         # Sous Windows, Turbopack (compilateur par défaut de Next.js 16) ne trouve pas toujours les modules PostCSS :
         # on compile avec webpack, plus lent mais fiable.
         Invoke-Checked "npm.cmd" @("run", "build:webpack") "compilation d'Octopus (npm run build:webpack)"
@@ -129,6 +150,7 @@ function Build-Octopus {
         Copy-Item -Recurse -Force (Join-Path $Root "public") $publicDest
     } finally {
         if ($savedNodeEnv) { $env:NODE_ENV = $savedNodeEnv }
+        [System.Environment]::CurrentDirectory = $savedCwd
         Pop-Location
     }
 }
