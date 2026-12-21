@@ -5,6 +5,7 @@ import { requirePermission, requireUser } from "@/lib/auth";
 import {
   changeOwnPassword, familySchema, locationSchema, saveFamily, saveLocation, saveSite, saveUser, siteSchema, userSchema,
 } from "@/lib/data/admin";
+import { clearPrintLogo, LOGO_MAX_BYTES, savePrintLogo } from "@/lib/data/print-logo";
 
 export type FormState = { errors?: Record<string, string>; values?: Record<string, string | string[]>; error?: string; ok?: boolean };
 
@@ -66,5 +67,23 @@ export async function changePasswordAction(_: FormState, form: FormData): Promis
   if (next !== confirm) return { errors: { confirm: "Les deux mots de passe ne sont pas identiques." } };
   const r = await changeOwnPassword(user, current, next);
   if ("error" in r) return { error: r.error };
+  return { ok: true };
+}
+
+export async function uploadPrintLogoAction(form: FormData): Promise<{ ok?: boolean; error?: string }> {
+  const admin = await requirePermission("admin", "update");
+  const file = form.get("logo");
+  if (!(file instanceof File) || file.size === 0) return { error: "Choisissez une image." };
+  if (file.size > LOGO_MAX_BYTES) return { error: "Image trop lourde (1 Mo au maximum)." };
+  const r = await savePrintLogo(admin.id, file.name, Buffer.from(await file.arrayBuffer()));
+  if ("error" in r) return { error: r.error };
+  revalidatePath("/parametres");
+  return { ok: true };
+}
+
+export async function removePrintLogoAction(): Promise<{ ok: boolean }> {
+  const admin = await requirePermission("admin", "update");
+  await clearPrintLogo(admin.id);
+  revalidatePath("/parametres");
   return { ok: true };
 }

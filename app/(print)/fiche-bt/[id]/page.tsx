@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth";
 import { workOrderSheet } from "@/lib/data/wo-print";
+import { printLogoInfo } from "@/lib/data/print-logo";
 import { statusLabels } from "@/components/ui/badge";
 import { OctopusLogo } from "@/components/logo";
 import { cn } from "@/lib/cn";
@@ -51,7 +52,7 @@ function Lines({ count }: { count: number }) {
 export default async function WorkOrderSheetPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requirePermission("work_orders", "read");
   const { id } = await params;
-  const sheet = await workOrderSheet(user, id);
+  const [sheet, logo] = await Promise.all([workOrderSheet(user, id), printLogoInfo()]);
   if (!sheet) notFound();
   const { w, path, requester, files, parts, steps, labor, laborMinutes } = sheet;
   const open = w.status !== "closed" && w.status !== "cancelled";
@@ -66,8 +67,13 @@ export default async function WorkOrderSheetPage({ params }: { params: Promise<{
       <main className="mx-auto my-4 flex w-full max-w-[210mm] flex-col gap-2 bg-bg p-6 text-sm text-text shadow-md print:my-0 print:max-w-none print:p-0 print:shadow-none">
         {/* En-tête */}
         <header className="flex items-start justify-between gap-4 border-b-2 border-text pb-2">
-          <div className="flex items-center gap-2">
-            <OctopusLogo className="size-9" />
+          <div className="flex items-center gap-3">
+            {logo ? (
+              // eslint-disable-next-line @next/next/no-img-element -- logo de l'entreprise servi par Octopus
+              <img src={`/api/logo-edition?v=${logo.version}`} alt="Logo de l'entreprise" className="h-16 w-auto max-w-[60mm] object-contain print:h-[17mm]" />
+            ) : (
+              <OctopusLogo className="size-9" />
+            )}
             <div>
               <p className="text-xs text-muted">{w.siteName}</p>
               <p className="text-base font-[650]">Fiche bon de travail</p>
