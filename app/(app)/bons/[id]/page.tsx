@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Info } from "lucide-react";
+import { Info, Printer } from "lucide-react";
 import { can, requirePermission } from "@/lib/auth";
 import { allowedTransitions, getWorkOrder, openTimer, techniciansFor } from "@/lib/data/workorders";
 import { sql } from "@/lib/db";
 import { Alert, Breadcrumb, Card, DescriptionList } from "@/components/ui/display";
+import { Button } from "@/components/ui/button";
 import { Badge, PriorityIndicator, StatusBadge } from "@/components/ui/badge";
 import { fmtDateTime, fmtMinutes, fmtMoney, toLocalInput, woTypeLabel } from "@/lib/format";
 import { EditWorkOrder, LaborPanel, ReportPanel, StatusActions } from "./wo-panels";
@@ -71,6 +72,12 @@ export default async function WorkOrderPage({ params, searchParams }: { params: 
             {w.overdue && <Badge tone="danger" dot>En retard</Badge>}
           </div>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild variant="secondary">
+            <Link href={`/fiche-bt/${w.id}`} target="_blank" rel="noopener">
+              <Printer /> Imprimer la fiche
+            </Link>
+          </Button>
         {!locked && manager && (
           <EditWorkOrder
             id={w.id}
@@ -82,6 +89,7 @@ export default async function WorkOrderPage({ params, searchParams }: { params: 
             }}
           />
         )}
+        </div>
       </div>
 
       {locked ? (

@@ -81,3 +81,4 @@ Support éditeur et formation,service,could,yes,skip,service et non fonction
 Absences et congés des intervenants,ressources,should,yes,yes,"S26 | saisie, chevauchement refusé, BT prévus signalés, visibles dans le planning S12"
 Import des pièces et du stock (Excel / CSV),stock,should,yes,yes,"S25 | vérification à blanc, colonnes MicroMaint reconnues, familles, reprise de stock tracée (entrée ou correction)"
 Import des plans préventifs (Excel / CSV),préventif,should,yes,yes,"vérification à blanc, périodicités en clair (6 mois, Mensuel, Quinzaine…), ancien n° = pas de doublon, plans échus générés à l'import"
+Fiche bon de travail imprimable (A4 / PDF),bons de travail,must,yes,yes,"S11 > Imprimer la fiche : arborescence, opérations à cocher, main-d'œuvre, pièces, totaux, compte rendu, visas ; lignes à remplir à la main si le BT est ouvert"

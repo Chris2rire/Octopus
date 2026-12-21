@@ -263,6 +263,9 @@ async function main() {
       interval_value: 1, interval_unit: "month", anchor_on: graissageDue, lead_days: 7, estimated_minutes: 45, default_technician_id: tech.jroux, created_by: uid.cmartin });
     await tx`update preventive_plans set next_due_at = ((${graissageDue}::date + interval '1 month')::date + time '18:00') at time zone 'Europe/Paris' where id = ${pGraissage}`;
     await tx`update work_orders set preventive_plan_id = ${pGraissage} where id = ${woGraissage.id}`;
+    // Les opérations de la gamme, à cocher sur le bon (la première est déjà faite).
+    await tx`insert into work_order_steps (work_order_id, position, label, duration_minutes, done)
+             select ${woGraissage.id}, position, label, duration_minutes, position = 1 from task_list_steps where task_list_id = ${gGraissage} order by position`;
     // 2. Compteur : toutes les 500 h (dernier entretien à 11 800 h, compteur à 12 230 h).
     await plan({ name: "Entretien compresseur 500 h", equipment_id: eq["CMP-001"], task_list_id: gCompresseur, trigger_kind: "counter", meter_id: mHeures.id,
       counter_step: 500, last_counter_value: 11800, estimated_minutes: 70, default_technician_id: tech.jroux, priority: 2, created_by: uid.cmartin });
