@@ -45,3 +45,15 @@ test("libellés", () => {
   assert.equal(intervalLabel(2, "week"), "Toutes les 2 semaines");
   assert.equal(intervalLabel(3, "year"), "Tous les 3 ans");
 });
+
+import { parsePeriod } from "../../lib/import/period.ts";
+
+test("périodicités de l'import", () => {
+  const cases = {
+    "6 MOIS": [6, "month"], "Mensuel": [1, "month"], "Annuel": [1, "year"], "1 AN": [1, "year"], "2 ANS": [2, "year"],
+    "Quinzaine": [15, "day"], "TRIMESTRE": [3, "month"], "10 ANS": [10, "year"], "18 mois": [18, "month"],
+    "2 semaines": [2, "week"], "tous les 15 jours": [15, "day"], "Hebdomadaire": [1, "week"], "3 années": [3, "year"],
+  };
+  for (const [k, [v, u]] of Object.entries(cases)) assert.deepEqual(parsePeriod(k), { value: v, unit: u }, k);
+  for (const bad of ["", "parfois", "0 mois", "6", "500 h"]) assert.equal(parsePeriod(bad), null, bad);
+});

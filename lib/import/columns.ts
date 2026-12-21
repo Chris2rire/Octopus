@@ -1,7 +1,7 @@
 // Colonnes des fichiers d'import. Les en-têtes sont reconnus sans tenir compte des majuscules, des accents,
 // des astérisques ni des espaces ; plusieurs variantes sont acceptées pour chaque colonne (alias).
 
-export type ImportKind = "equipements" | "historique" | "pieces";
+export type ImportKind = "equipements" | "historique" | "pieces" | "plans";
 
 export type ColumnDef = {
   key: string;
@@ -64,7 +64,24 @@ export const partColumns: ColumnDef[] = [
   { key: "barcode", header: "Code-barres", width: 16, help: "Facultatif.", aliases: ["code barre", "ean", "gencod"] },
 ];
 
-export const columnsFor = (k: ImportKind) => (k === "equipements" ? equipmentColumns : k === "pieces" ? partColumns : historyColumns);
+export const planColumns: ColumnDef[] = [
+  { key: "ref", header: "Ancien n°", width: 10, help: "Numéro de la fiche dans l'ancien logiciel. Fortement conseillé : un plan déjà importé avec ce numéro est mis à jour au lieu d'être recréé.", aliases: ["n fiche", "numero", "n ip", "ip", "reference", "n plan"] },
+  { key: "equipment", header: "Code équipement", required: true, width: 14, help: "Code de l'équipement. Il doit exister dans Octopus (importez d'abord les équipements).", aliases: ["equipement", "code", "repere"] },
+  { key: "name", header: "Intitulé", required: true, width: 40, help: "Nom du plan, repris comme intitulé des bons de travail. Ex. : Graissage mensuel des paliers.", aliases: ["titre", "titre ip", "libelle", "nom du plan", "plan"] },
+  { key: "type", header: "Type", width: 14, help: "Préventif ou Réglementaire (contrôle obligatoire, visite périodique d'un organisme). Par défaut : Préventif.", list: ["Préventif", "Réglementaire"], aliases: ["type de travail", "nature"] },
+  { key: "period", header: "Périodicité", required: true, width: 14, help: "Ex. : 6 mois, 2 semaines, 1 an, Mensuel, Annuel, Trimestre, Quinzaine, Hebdomadaire.", aliases: ["frequence", "declencheur", "periode", "intervalle"] },
+  { key: "next", header: "Prochaine échéance", required: true, width: 14, help: "Date de la prochaine intervention : 15/03/2027. Les suivantes en découlent.", aliases: ["prochaine date", "echeance", "date prochaine", "prochaine"] },
+  { key: "last", header: "Dernière réalisation", width: 14, help: "Date de la dernière intervention (information).", aliases: ["derniere date", "dernier bt", "date dernier bt", "derniere intervention"] },
+  { key: "lead", header: "Créer le BT (jours avant)", width: 12, help: "Nombre de jours d'avance pour créer le bon de travail. Par défaut : 0 (le jour de l'échéance).", aliases: ["jours avant", "anticipation", "delai"] },
+  { key: "reschedule", header: "Recalcul depuis", width: 16, help: "« Date prévue » (rythme fixe, par défaut) ou « Date de réalisation » (l'intervalle repart de la clôture).", list: ["Date prévue", "Date de réalisation"], aliases: ["recalcul", "mode de recalcul"] },
+  { key: "hours", header: "Durée (h)", width: 10, help: "Durée estimée en heures. Ex. : 1,5.", aliases: ["duree", "temps", "temps prevu", "duree estimee"] },
+  { key: "technician", header: "Intervenant", width: 18, help: "Nom de l'intervenant par défaut (doit exister dans Octopus). Facultatif.", aliases: ["technicien", "intervenant par defaut"] },
+  { key: "status", header: "État", width: 10, help: "Actif (les BT seront créés automatiquement) ou Suspendu. Par défaut : Actif.", list: ["Actif", "Suspendu"], aliases: ["etat", "statut", "actif"] },
+  { key: "instructions", header: "Consignes", width: 60, help: "Ce que l'intervenant doit faire : recopié dans chaque bon de travail.", aliases: ["commentaires", "commentaire", "description", "travaux", "consignes"] },
+];
+
+export const columnsFor = (k: ImportKind) =>
+  k === "equipements" ? equipmentColumns : k === "pieces" ? partColumns : k === "plans" ? planColumns : historyColumns;
 
 /** « Équipement parent* » → « equipement parent » */
 export const normalizeHeader = (h: string) =>

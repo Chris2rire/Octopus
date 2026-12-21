@@ -14,6 +14,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
   if (can(user, "equipment", "create")) allowed.push("equipements");
   if (can(user, "work_orders", "create")) allowed.push("historique");
   if (can(user, "stock", "update")) allowed.push("pieces");
+  if (can(user, "preventive", "create")) allowed.push("plans");
   if (allowed.length === 0) redirect("/acces-refuse");
   const { type } = await searchParams;
   const kind: ImportKind = allowed.includes(type as ImportKind) ? (type as ImportKind) : allowed[0];
@@ -26,19 +27,22 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
             ? { label: "Équipements", href: "/equipements" }
             : kind === "pieces"
               ? { label: "Pièces", href: "/pieces" }
-              : { label: "Bons de travail", href: "/bons" },
+              : kind === "plans"
+                ? { label: "Préventif", href: "/preventif" }
+                : { label: "Bons de travail", href: "/bons" },
           { label: "Importer" },
         ]}
       />
       <PageHeader
         title="Importer des données"
-        description="Reprenez vos équipements, vos pièces et l'historique des interventions depuis un fichier Excel ou CSV."
+        description="Reprenez vos équipements, vos pièces, vos plans préventifs et l'historique des interventions depuis un fichier Excel ou CSV."
       />
       <nav aria-label="Type d'import" className="flex gap-1 border-b border-border">
         {(
           [
             { k: "equipements", l: "Équipements" },
             { k: "pieces", l: "Pièces et stock" },
+            { k: "plans", l: "Plans préventifs" },
             { k: "historique", l: "Historique des bons de travail" },
           ] as const
         )

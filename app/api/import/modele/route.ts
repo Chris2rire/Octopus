@@ -1,5 +1,6 @@
 import ExcelJS from "exceljs";
-import { can, getUser } from "@/lib/auth";
+import { getUser } from "@/lib/auth";
+import { importAllowed } from "@/lib/import/rights";
 import { columnsFor, type ImportKind } from "@/lib/import/columns";
 
 export const dynamic = "force-dynamic";
@@ -15,6 +16,11 @@ const examples: Record<ImportKind, Record<string, string | number | Date>[]> = {
     { ref: "OT-2024-0201", equipment: "CMP-001", type: "Préventif", title: "Vidange et remplacement des filtres", start: new Date(Date.UTC(2024, 2, 4)), technician: "Julie Roux", hours: 1.5, partsCost: 140, report: "RAS." },
     { ref: "OT-2024-0230", equipment: "PMP-012", type: "Réglementaire", title: "Contrôle électrique annuel", start: new Date(Date.UTC(2024, 3, 2)), end: new Date(Date.UTC(2024, 3, 2)), subcontractCost: 320, report: "Rapport du bureau de contrôle sans réserve." },
   ],
+  plans: [
+    { ref: "IP-12", equipment: "CMP-001", name: "Vidange et filtres du compresseur", type: "Préventif", period: "6 mois", next: new Date(Date.UTC(2027, 2, 15)), lead: 7, hours: 1.5, instructions: "Vidanger l'huile\nRemplacer le filtre à huile et le filtre à air\nContrôler les courroies" },
+    { ref: "IP-45", equipment: "CMP-001", name: "Contrôle de la soupape de sécurité", type: "Réglementaire", period: "1 an", next: new Date(Date.UTC(2027, 0, 11)), lead: 30, instructions: "Par l'organisme agréé. Joindre le rapport au bon." },
+    { ref: "IP-76", equipment: "PMP-012", name: "Graissage des paliers", period: "Mensuel", next: new Date(Date.UTC(2027, 0, 4)), technician: "Karim Benali", hours: 0.5 },
+  ],
   pieces: [
     { reference: "ROU-6205-2RS", name: "Roulement à billes 6205-2RS", family: "Roulements", unit: "u", stocked: "X", store: "MAG", bin: "A-01-02", quantity: 12, min: 4, reorder: 10, cost: 8.4 },
     { reference: "COUR-SPZ-1250", name: "Courroie trapézoïdale SPZ 1250", family: "Transmission", unit: "u", stocked: "X", critical: "X", store: "MAG", bin: "B-03-01", quantity: 1, min: 2, reorder: 4, cost: 18.9 },
@@ -22,16 +28,15 @@ const examples: Record<ImportKind, Record<string, string | number | Date>[]> = {
   ],
 };
 
-const dateKeys = new Set(["commissioned", "start", "end"]);
+const dateKeys = new Set(["commissioned", "start", "end", "next", "last"]);
 const moneyKeys = new Set(["value", "laborCost", "partsCost", "subcontractCost", "cost"]);
 
 export async function GET(req: Request) {
   const user = await getUser();
   if (!user) return new Response("Connexion requise", { status: 401 });
   const t = new URL(req.url).searchParams.get("type");
-  const kind: ImportKind = t === "historique" ? "historique" : t === "pieces" ? "pieces" : "equipements";
-  const allowed = kind === "pieces" ? can(user, "stock", "update") : can(user, kind === "equipements" ? "equipment" : "work_orders", "create");
-  if (!allowed) return new Response("Accès réservé", { status: 403 });
+  const kind: ImportKind = t === "historique" || t === "pieces" || t === "plans" ? t : "equipements";
+  if (!importAllowed(user, kind)) return new Response("Accès réservé", { status: 403 });
 
   const cols = columnsFor(kind);
   const wb = new ExcelJS.Workbook();
@@ -71,13 +76,20 @@ export async function GET(req: Request) {
   };
 
   // 1re feuille : à remplir (vide). 2e : exemple. 3e : mode d'emploi.
-  fill(wb.addWorksheet(kind === "equipements" ? "Équipements" : kind === "pieces" ? "Pièces" : "Historique"), []);
+  fill(wb.addWorksheet(kind === "equipements" ? "Équipements" : kind === "pieces" ? "Pièces" : kind === "plans" ? "Plans" : "Historique"), []);
   fill(wb.addWorksheet("Exemple"), examples[kind]);
 
   const help = wb.addWorksheet("Mode d'emploi");
   help.columns = [{ width: 26 }, { width: 13 }, { width: 100 }];
   const intro =
-    kind === "pieces"
+    kind === "plans"
+      ? [
+          "Import des plans préventifs dans Octopus",
+          "1. Importez d'abord les équipements. 2. Remplissez la première feuille (« Plans »), une ligne par plan (déclenchement au calendrier).",
+          "3. Dans Octopus : Préventif > Importer, déposez ce fichier, cliquez sur « Vérifier » puis sur « Importer ».",
+          "Avec un « Ancien n° », un plan déjà importé est mis à jour au lieu d'être recréé. Les plans actifs dont l'échéance est passée créent leur bon de travail dès l'import : mettez-les « Suspendu » si vous préférez les activer plus tard.",
+        ]
+      : kind === "pieces"
       ? [
           "Import des pièces et de leur stock dans Octopus",
           "1. Créez d'abord vos magasins dans Octopus (Pièces > Magasins). 2. Remplissez la première feuille (« Pièces »), une ligne par pièce.",

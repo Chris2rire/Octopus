@@ -13,7 +13,7 @@
     "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs",
     "db:seed": "tsx --env-file-if-exists=.env.local scripts/seed.ts",
     "db:admin": "node --env-file-if-exists=.env.local scripts/create-admin.mjs",
-    "test:e2e": "node tests/e2e/parcours.mjs && node tests/e2e/import.mjs && node tests/e2e/planning.mjs && node tests/e2e/intervenants.mjs && node tests/e2e/stock.mjs && node tests/e2e/import-pieces.mjs && node tests/e2e/preventif.mjs",
+    "test:e2e": "node tests/e2e/parcours.mjs && node tests/e2e/import.mjs && node tests/e2e/planning.mjs && node tests/e2e/intervenants.mjs && node tests/e2e/stock.mjs && node tests/e2e/import-pieces.mjs && node tests/e2e/preventif.mjs && node tests/e2e/import-plans.mjs",
     "build:webpack": "npm run tokens && next build --webpack",
     "test:unit": "node --test --experimental-strip-types tests/unit/preventive.test.mjs"
   },

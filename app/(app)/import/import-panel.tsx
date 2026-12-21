@@ -28,14 +28,16 @@ export function ImportPanel({ kind }: { kind: ImportKind }) {
   const [busy, setBusy] = React.useState<null | "check" | "import">(null);
   const [onlyErrors, setOnlyErrors] = React.useState(false);
   const inputRef = React.useRef<HTMLInputElement>(null);
-  const what = kind === "equipements" ? "équipement" : kind === "pieces" ? "pièce" : "bon de travail";
+  const what = kind === "equipements" ? "équipement" : kind === "pieces" ? "pièce" : kind === "plans" ? "plan" : "bon de travail";
   const done_ = kind === "pieces" ? { created: "créée(s)", updated: "mise(s) à jour" } : { created: "créé(s)", updated: "mis à jour" };
   const target =
     kind === "equipements"
       ? { href: "/equipements", label: "Voir les équipements" }
       : kind === "pieces"
         ? { href: "/pieces", label: "Voir les pièces" }
-        : { href: "/bons?vue=closed", label: "Voir les bons clôturés" };
+        : kind === "plans"
+          ? { href: "/preventif", label: "Voir les plans préventifs" }
+          : { href: "/bons?vue=closed", label: "Voir les bons clôturés" };
 
   const choose = (f: File | null) => {
     setFile(f);
@@ -91,6 +93,7 @@ export function ImportPanel({ kind }: { kind: ImportKind }) {
             Téléchargez le modèle Excel, puis remplissez la <strong>première feuille</strong>, une ligne par {what}. La feuille « Exemple » montre des lignes types, et
             la feuille « Mode d&apos;emploi » décrit chaque colonne.
             {kind === "historique" && " Importez d'abord les équipements : chaque bon doit désigner un équipement existant."}
+            {kind === "plans" && " Importez d'abord les équipements : chaque plan désigne un équipement existant. Les plans actifs déjà échus créent leur bon de travail dès l'import."}
             {kind === "pieces" && " Créez d'abord vos magasins (Pièces › Magasins) : la quantité en stock est enregistrée dans le magasin indiqué."}
           </p>
           <Button asChild variant="secondary" className="shrink-0">
@@ -129,14 +132,16 @@ export function ImportPanel({ kind }: { kind: ImportKind }) {
               <X className="size-4" /> Retirer le fichier
             </button>
           )}
-          {(kind === "equipements" || kind === "pieces") && (
+          {(kind === "equipements" || kind === "pieces" || kind === "plans") && (
             <Checkbox
               checked={updateExisting}
               onCheckedChange={(c) => (setUpdateExisting(c === true), setResult(null))}
               label={
                 kind === "pieces"
                   ? "Mettre à jour les pièces déjà présentes (même référence) ; un écart de quantité devient une correction de stock"
-                  : "Mettre à jour les équipements déjà présents (même code sur le même site)"
+                  : kind === "plans"
+                    ? "Mettre à jour les plans déjà importés (même ancien n°) : périodicité, échéance, consignes"
+                    : "Mettre à jour les équipements déjà présents (même code sur le même site)"
               }
             />
           )}

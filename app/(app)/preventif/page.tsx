@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarClock, ListChecks, Plus, Search } from "lucide-react";
+import { CalendarClock, FileUp, ListChecks, Plus, Search } from "lucide-react";
 import { can, requirePermission } from "@/lib/auth";
 import { lastJobRun, listPlans, todayParis } from "@/lib/data/preventive";
 import { Button } from "@/components/ui/button";
@@ -44,6 +44,11 @@ export default async function PlansPage({
             </Button>
             {canCreate && <GenerateButton />}
             {canCreate && (
+              <Button asChild variant="secondary">
+                <Link href="/import?type=plans"><FileUp /> Importer</Link>
+              </Button>
+            )}
+            {canCreate && (
               <Button asChild>
                 <Link href="/preventif/nouveau"><Plus /> Nouveau plan</Link>
               </Button>
@@ -75,7 +80,10 @@ export default async function PlansPage({
             filtered ? (
               <Button asChild variant="secondary"><Link href="/preventif">Effacer les filtres</Link></Button>
             ) : canCreate ? (
-              <Button asChild><Link href="/preventif/nouveau"><Plus /> Créer le premier plan</Link></Button>
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button asChild><Link href="/preventif/nouveau"><Plus /> Créer le premier plan</Link></Button>
+                <Button asChild variant="secondary"><Link href="/import?type=plans"><FileUp /> Importer des plans</Link></Button>
+              </div>
             ) : undefined
           }
         >

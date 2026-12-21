@@ -5,7 +5,7 @@ import { saveMeterAction } from "@/app/(app)/preventif/actions";
 import { EquipmentPicker, type PickerEquipment } from "./equipment-picker";
 import { Button } from "./ui/button";
 import { Alert } from "./ui/display";
-import { Field, Input, NativeSelect } from "./ui/field";
+import { Field, Input } from "./ui/field";
 import { Dialog } from "./ui/overlays";
 import { useToast } from "./ui/toast";
 

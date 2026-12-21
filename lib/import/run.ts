@@ -5,6 +5,7 @@ import { can, visibleSites, type CurrentUser } from "../auth";
 import { toLocalInput } from "../format";
 import type { ImportKind } from "./columns";
 import { date, fold, num, slugCode, text, type ParsedFile } from "./parse";
+import { parsePeriod, type Period } from "./period";
 
 export type RowStatus = "create" | "update" | "skip" | "error";
 export type RowOutcome = { line: number; status: RowStatus; label: string; message?: string };
@@ -565,6 +566,164 @@ export async function importParts(user: CurrentUser, parsed: ParsedFile, opts: {
       }
     }
     if (stockLines) report.notes.push(`Stock repris sur ${stockLines} pièce(s), ${fmtQ(stockQty)} unité(s) au total ; chaque reprise est tracée dans le journal des mouvements.`);
+    return report;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Plans préventifs (calendrier). Clé : « Ancien n° » si présent, sinon équipement + intitulé.
+// ---------------------------------------------------------------------------
+
+const planTypeOf = (v: string | null) => {
+  if (v === null) return "preventive" as const;
+  const f = fold(v);
+  if (/regl|obligatoire|visite periodique|periodique ext|controle ext|organisme/.test(f)) return "regulatory" as const;
+  if (/prev|systemat|conditionnel/.test(f)) return "preventive" as const;
+  throw new RowError(`Type « ${v} » non reconnu : Préventif ou Réglementaire.`);
+};
+
+const planStatusOf = (v: string | null) => {
+  if (v === null) return "active" as const;
+  const f = fold(v);
+  if (/^(actif|active|oui|o|x|en service|1)$/.test(f)) return "active" as const;
+  if (/^(suspendu|suspendue|inactif|inactive|non|n|0|arrete)$/.test(f)) return "suspended" as const;
+  throw new RowError(`État « ${v} » non reconnu : Actif ou Suspendu.`);
+};
+
+const PERIOD_UNIT: Record<Period["unit"], [string, string]> = { day: ["jour", "jours"], week: ["semaine", "semaines"], month: ["mois", "mois"], year: ["an", "ans"] };
+
+export async function importPlans(user: CurrentUser, parsed: ParsedFile, opts: { commit: boolean; updateExisting: boolean }) {
+  const report = newReport("plans", parsed, opts.commit);
+  if (parsed.missing.length) return report;
+  const TZ = "Europe/Paris";
+  const dayOf = (d: Date) => toLocalInput(d).slice(0, 10);
+
+  return finish(opts.commit, async (tx) => {
+    const sites = visibleSites(user);
+    const equipment = new Map<string, { id: string; siteId: string; code: string }[]>();
+    for (const e of await tx<{ id: string; siteId: string; code: string }[]>`
+      select id, site_id, code from equipment where (${sites}::uuid[] is null or site_id = any(${sites}::uuid[]))`) {
+      const k = fold(e.code).replace(/[\s-]+/g, "");
+      equipment.set(k, [...(equipment.get(k) ?? []), e]);
+    }
+    const techs = await tx<{ id: string; siteId: string; fullName: string }[]>`select id, site_id, full_name from technicians where active`;
+    const byRef = new Map<string, string>();
+    for (const p of await tx<{ id: string; externalRef: string }[]>`select id, external_ref from preventive_plans where external_ref is not null`) byRef.set(p.externalRef, p.id);
+    const seenRef = new Map<string, number>();
+    const seenKey = new Map<string, number>();
+    const today = dayOf(new Date());
+    let dueNow = 0;
+
+    for (const row of parsed.rows) {
+      const v = row.values;
+      const ref = text(v.ref);
+      const code = text(v.equipment);
+      const name = text(v.name);
+      const label = [ref ? `n° ${ref}` : null, code, name].filter(Boolean).join(" — ") || "(ligne vide)";
+      try {
+        await tx.savepoint(async (sp) => {
+          if (!code) throw new RowError("Code équipement obligatoire.");
+          if (!name) throw new RowError("Intitulé obligatoire.");
+          if (name.length < 3 || name.length > 160) throw new RowError("Intitulé : entre 3 et 160 caractères.");
+          if (ref) {
+            if (ref.length > 40) throw new RowError("Ancien n° trop long (40 caractères au maximum).");
+            if (seenRef.has(ref)) throw new RowError(`Ancien n° en double dans le fichier (déjà ligne ${seenRef.get(ref)}).`);
+            seenRef.set(ref, row.line);
+          }
+          const near = equipment.get(fold(code).replace(/[\s-]+/g, "")) ?? [];
+          // Code exact d'abord ; « MAB 08 » ou « mab-08 » seulement s'il n'y a pas d'ambiguïté.
+          const exact = near.filter((e) => e.code.toUpperCase() === code.toUpperCase());
+          const matches = exact.length ? exact : near;
+          if (matches.length === 0) throw new RowError(`Équipement « ${code} » introuvable. Importez d'abord les équipements.`);
+          if (matches.length > 1) {
+            const codes = [...new Set(matches.map((e) => e.code))];
+            throw new RowError(codes.length > 1 ? `Code « ${code} » ambigu : ${codes.join(", ")}. Écrivez le code exact.` : `Le code « ${code} » existe sur plusieurs sites : impossible de choisir.`);
+          }
+          const eq = matches[0];
+          const key = `${eq.id}|${fold(name)}`;
+          if (!ref) {
+            if (seenKey.has(key)) throw new RowError(`Même équipement et même intitulé que la ligne ${seenKey.get(key)}.`);
+            seenKey.set(key, row.line);
+          }
+
+          const periodRaw = text(v.period);
+          if (!periodRaw) throw new RowError("Périodicité obligatoire.");
+          const period = parsePeriod(periodRaw);
+          if (!period) throw new RowError(`Périodicité « ${periodRaw} » non reconnue. Ex. : 6 mois, 2 semaines, 1 an, Mensuel, Quinzaine.`);
+          const nextCell = date(v.next);
+          if (nextCell === null) throw new RowError("Prochaine échéance obligatoire.");
+          if (nextCell === "invalid") throw new RowError(`Prochaine échéance « ${text(v.next)} » illisible : 15/03/2027.`);
+          const next = dayOf(nextCell.at);
+          const lastCell = date(v.last);
+          if (lastCell === "invalid") throw new RowError(`Dernière réalisation « ${text(v.last)} » illisible : 15/03/2026.`);
+          const leadN = num(v.lead);
+          if (leadN !== null && (Number.isNaN(leadN) || leadN < 0 || leadN > 365 || !Number.isInteger(leadN))) throw new RowError(`Jours d'avance « ${text(v.lead)} » : nombre entier de 0 à 365.`);
+          const hoursN = num(v.hours);
+          if (hoursN !== null && (Number.isNaN(hoursN) || hoursN < 0 || hoursN > 1000)) throw new RowError(`Durée « ${text(v.hours)} » illisible.`);
+          const reschRaw = text(v.reschedule);
+          const reschedule = reschRaw === null ? null : /realis|clotur|fin/.test(fold(reschRaw)) ? "completion" : /prev|echean|fixe/.test(fold(reschRaw)) ? "due_date" : "bad";
+          if (reschedule === "bad") throw new RowError(`Recalcul « ${reschRaw} » : Date prévue ou Date de réalisation.`);
+          const techRaw = text(v.technician);
+          let techId: string | null = null;
+          if (techRaw) {
+            const t = techs.find((x) => x.siteId === eq.siteId && fold(x.fullName) === fold(techRaw));
+            if (!t) throw new RowError(`Intervenant « ${techRaw} » inconnu sur le site de l'équipement.`);
+            techId = t.id;
+          }
+          const instructions = text(v.instructions);
+          if (instructions && instructions.length > 4000) throw new RowError("Consignes trop longues (4 000 caractères au maximum).");
+
+          const cols = {
+            name, equipment_id: eq.id, wo_type: planTypeOf(text(v.type)), trigger_kind: "calendar",
+            interval_value: period.value, interval_unit: period.unit, status: planStatusOf(text(v.status)),
+          };
+          const optional = {
+            ...(reschedule ? { reschedule_from: reschedule } : {}),
+            ...(leadN !== null ? { lead_days: leadN } : {}),
+            ...(hoursN !== null ? { estimated_minutes: Math.round(hoursN * 60) } : {}),
+            ...(techId ? { default_technician_id: techId } : {}),
+            ...(instructions ? { instructions } : {}),
+            ...(lastCell ? { last_done_at: lastCell.at } : {}),
+          };
+
+          let id = ref ? byRef.get(ref) : undefined;
+          if (!id && !ref) {
+            const [ex] = await sp<{ id: string }[]>`select id from preventive_plans where equipment_id = ${eq.id} and lower(name) = lower(${name}) limit 1`;
+            id = ex?.id;
+          }
+          const unitWord = PERIOD_UNIT[period.unit][period.value > 1 ? 1 : 0];
+          let message = `Tous les ${period.value > 1 ? `${period.value} ` : ""}${unitWord}, prochaine échéance le ${next.split("-").reverse().join("/")}.`;
+          if (cols.status === "active" && next <= today) {
+            message += " Échue : le bon de travail sera créé dès l'import.";
+            dueNow++;
+          }
+
+          if (id) {
+            if (!opts.updateExisting) {
+              push(report, { line: row.line, status: "skip", label, message: "Plan déjà présent : ignoré (mise à jour désactivée)." });
+              return;
+            }
+            const [cur] = await sp<{ triggerKind: string }[]>`select trigger_kind from preventive_plans where id = ${id}`;
+            if (cur.triggerKind !== "calendar") throw new RowError("Ce plan existe déjà dans Octopus avec un déclenchement par compteur ou mesure : modifiez-le à la main.");
+            await sp`update preventive_plans set ${sp({ ...cols, ...optional } as Record<string, postgres.ParameterOrJSON<never>>)},
+              anchor_on = ${next}::date, next_due_at = (${next}::date + time '18:00') at time zone ${TZ}, updated_at = now() where id = ${id}`;
+            await sp`insert into audit_log (entity_type, entity_id, action, user_id) values ('preventive_plan', ${id}, 'import:update', ${user.id})`;
+            push(report, { line: row.line, status: "update", label, message });
+          } else {
+            const [p] = await sp<{ id: string }[]>`
+              insert into preventive_plans ${sp({ ...cols, ...optional, external_ref: ref, created_by: user.id } as Record<string, postgres.ParameterOrJSON<never>>)}
+              returning id`;
+            await sp`update preventive_plans set anchor_on = ${next}::date, next_due_at = (${next}::date + time '18:00') at time zone ${TZ} where id = ${p.id}`;
+            await sp`insert into audit_log (entity_type, entity_id, action, user_id) values ('preventive_plan', ${p.id}, 'import:create', ${user.id})`;
+            if (ref) byRef.set(ref, p.id);
+            push(report, { line: row.line, status: "create", label, message });
+          }
+        });
+      } catch (e) {
+        push(report, { line: row.line, status: "error", label, message: friendly(e) });
+      }
+    }
+    if (dueNow) report.notes.push(`${dueNow} plan(s) sont échus aujourd'hui ou avant : leurs bons de travail seront créés juste après l'import.`);
     return report;
   });
 }
