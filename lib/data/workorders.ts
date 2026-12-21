@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import type postgres from "postgres";
 import { sql } from "../db";
+import { onPreventiveCancelled, onPreventiveClosed } from "./preventive";
 import { can, visibleSites, type CurrentUser } from "../auth";
 
 export type WoStatus = "draft" | "planned" | "in_progress" | "waiting_parts" | "done" | "closed" | "cancelled";
@@ -50,6 +51,7 @@ export type WorkOrderDetail = WorkOrderRow & {
   startedAt: Date | null; finishedAt: Date | null; closedBy: string | null; downtimeMinutes: number | null;
   laborCostCents: number; partsCostCents: number; subcontractCostCents: number; equipmentStatus: string | null;
   createdAt: Date; updatedAt: Date; createdBy: string | null; requestId: string | null; requestNumber: string | null; externalRef: string | null;
+  preventivePlanId: string | null; planName: string | null;
   labor: LaborLine[];
 };
 
@@ -60,8 +62,9 @@ export async function getWorkOrder(user: CurrentUser, id: string): Promise<WorkO
     select w.*, e.code as equipment_code, e.name as equipment_name, e.status as equipment_status, t.full_name as technician,
            s.name as site_name, cb.full_name as closed_by, cr.full_name as created_by,
            (w.due_at < now() and w.status not in ('done','closed','cancelled')) as overdue,
-           r.id as request_id, r.number as request_number
+           r.id as request_id, r.number as request_number, pp.name as plan_name
     from work_orders w
+    left join preventive_plans pp on pp.id = w.preventive_plan_id
     join sites s on s.id = w.site_id
     left join equipment e on e.id = w.equipment_id
     left join technicians t on t.id = w.assigned_technician_id
@@ -136,6 +139,7 @@ export async function changeStatus(user: CurrentUser, id: string, to: WoStatus) 
         finished_at = case when ${to} = 'done' then now() when ${to} = 'in_progress' then null else finished_at end
       where id = ${id}`;
     if (to === "done" || to === "cancelled" || to === "waiting_parts") await stopOpenTimers(tx, id);
+    if (to === "cancelled") await onPreventiveCancelled(tx, id);
     await audit(tx, id, user, `status:${w.status}->${to}`);
     return { ok: true };
   });
@@ -293,6 +297,7 @@ export async function closeWorkOrder(user: CurrentUser, id: string, input: z.inf
         parts_cost_cents = (select coalesce(sum(-quantity * unit_cost_cents), 0)::bigint from stock_movements where work_order_id = ${id}),
         subcontract_cost_cents = (select coalesce(sum(amount_cents), 0)::bigint from work_order_subcontracts where work_order_id = ${id})
       where id = ${id}`;
+    await onPreventiveClosed(tx, id);
     if (input.equipmentBackInService && w.equipmentId) {
       await tx`update equipment set status = 'active' where id = ${w.equipmentId} and status = 'stopped'`;
     }

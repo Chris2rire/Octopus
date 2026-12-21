@@ -9,7 +9,7 @@ Création rapide de DI depuis l'accueil,accueil,must,yes,yes,S02 S07 | bouton «
 Recherche globale,navigation,must,yes,partial,"S29 | S29 page de résultats (équipements, BT, DI) ; pas encore de palette Ctrl+K"
 Arborescence géographique sites emplacements équipements,patrimoine,must,yes,yes,S03 | S03
 Arborescence fonctionnelle (vue alternative),patrimoine,should,yes,partial,S03 | sous-équipements affichés dans l'arbre et la fiche ; pas de vue fonctionnelle séparée
-Fiche équipement avec onglets,patrimoine,must,yes,partial,"S04 | Général, Historique, Pièces ; Préventif et Documents à venir"
+Fiche équipement avec onglets,patrimoine,must,yes,partial,"S04 | Général, Historique, Préventif, Pièces ; Documents à venir"
 Historique des interventions par équipement,patrimoine,must,yes,yes,"S04 | S04 chronologie BT, DI, déplacements"
 Traçabilité des déplacements d'équipement,patrimoine,should,yes,yes,MouvementEquipement | equipment_moves écrit à chaque changement d'emplacement
 Documents et photos joints,patrimoine,must,yes,no,S04 ; amélioration : glisser-déposer et miniatures
@@ -38,14 +38,14 @@ Planning visuel par intervenant et par jour,planning,must,yes,yes,S12
 Glisser-déposer des BT dans le planning,planning,should,yes,yes,S12 ; glisser-déposer + bouton Planifier au clavier
 Calcul de la charge et alerte de surcharge,planning,should,yes,yes,"S12 ; charge par jour et par semaine, alerte à l'affectation"
 Contrôle des habilitations lors de l'affectation,planning,could,yes,no,
-Plans préventifs calendaires,préventif,must,yes,no,S14
-Plans préventifs sur compteur,préventif,must,yes,no,S14 S16
-Préventif conditionnel sur mesures (seuils),préventif,should,yes,no,
-Génération automatique des BT préventifs,préventif,must,yes,no,tâche planifiée sur le serveur
-Recalcul de l'échéance à partir de la date de clôture (option),préventif,must,no,no,amélioration : défaut cité dans les avis Capterra
-Gammes opératoires réutilisables,préventif,must,yes,no,S15
-Saisie des relevés de compteurs et de mesures,préventif,must,yes,no,S16
-Graphique d'évolution des mesures,préventif,could,unknown,no,S16
+Plans préventifs calendaires,préventif,must,yes,yes,"S13 S14 | jours, semaines, mois, ans ; ancrage sans dérive des fins de mois ; aperçu des échéances ; BT créé N jours avant"
+Plans préventifs sur compteur,préventif,must,yes,yes,S14 S16 | toutes les N unités ; base recalée par pas entiers ; remise à zéro gérée
+Préventif conditionnel sur mesures (seuils),préventif,should,yes,yes,S16 | BT dès qu'un relevé sort des seuils (un seul BT par dépassement)
+Génération automatique des BT préventifs,préventif,must,yes,yes,"tâche dans le serveur toutes les 30 min + bouton ; verrou en base ; jamais deux BT ouverts par plan ; index unique (plan, échéance)"
+Recalcul de l'échéance à partir de la date de clôture (option),préventif,must,no,yes,option par plan : date prévue ou date de réalisation
+Gammes opératoires réutilisables,préventif,must,yes,yes,"S15 | opérations ordonnées avec durée, consignes de sécurité ; recopiées et cochées sur le BT"
+Saisie des relevés de compteurs et de mesures,préventif,must,yes,yes,"S16 | saisie rapide en tableau, relevé en baisse refusé sauf remise à zéro"
+Graphique d'évolution des mesures,préventif,could,unknown,yes,S16 | courbe avec seuils
 Arbre de défaillances paramétrable,diagnostic,should,yes,no,S17
 Catalogue d'articles (pièces détachées),stock,must,yes,yes,"S18 S19 | liste, filtres, fiche, création avec stock initial, code-barres"
 Multi-magasins et emplacements,stock,must,yes,yes,"S22 | magasins par site, emplacement de rangement par article et par magasin"

@@ -18,6 +18,7 @@ const NAV: (Omit<NavEntry, "count"> & { module: Module | null })[] = [
   { label: "Planning", href: "/planning", icon: "planning", group: "Interventions", module: "planning" },
   { label: "Équipements", href: "/equipements", icon: "factory", group: "Patrimoine", module: "equipment" },
   { label: "Plans préventifs", href: "/preventif", icon: "wrench", group: "Préventif", module: "preventive" },
+  { label: "Gammes", href: "/gammes", icon: "list", group: "Préventif", module: "preventive" },
   { label: "Relevés", href: "/releves", icon: "gauge", group: "Préventif", module: "meters" },
   { label: "Pièces", href: "/pieces", icon: "package", group: "Stock et achats", module: "stock" },
   { label: "Mouvements", href: "/mouvements", icon: "boxes", group: "Stock et achats", module: "stock" },

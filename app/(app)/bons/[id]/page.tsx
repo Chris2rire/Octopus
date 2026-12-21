@@ -9,6 +9,8 @@ import { Badge, PriorityIndicator, StatusBadge } from "@/components/ui/badge";
 import { fmtDateTime, fmtMinutes, fmtMoney, toLocalInput, woTypeLabel } from "@/lib/format";
 import { EditWorkOrder, LaborPanel, ReportPanel, StatusActions } from "./wo-panels";
 import { WorkOrderPartsPanel } from "./parts-panel";
+import { StepsPanel } from "./steps-panel";
+import { planPartsForWorkOrder, workOrderSteps } from "@/lib/data/preventive";
 import { equipmentParts, partsForPicker, storesFor, workOrderParts } from "@/lib/data/stock";
 
 export const metadata = { title: "Bon de travail — Octopus" };
@@ -16,7 +18,7 @@ export const metadata = { title: "Bon de travail — Octopus" };
 const typeTone = { corrective: "accent", preventive: "info", regulatory: "warning", improvement: "neutral" } as const;
 const auditLabels: Record<string, string> = {
   create: "Bon de travail créé", update: "Bon de travail modifié", report: "Compte rendu enregistré",
-  "labor:add": "Temps saisi", "labor:delete": "Temps supprimé",
+  "labor:add": "Temps saisi", "labor:delete": "Temps supprimé", "preventive:generate": "Créé par le plan préventif",
 };
 const statusWord: Record<string, string> = {
   draft: "brouillon", planned: "planifié", in_progress: "en cours", waiting_parts: "en attente de pièces", done: "terminé", closed: "clôturé", cancelled: "annulé",
@@ -41,12 +43,16 @@ export default async function WorkOrderPage({ params, searchParams }: { params: 
   const techOptions = techs.map((t) => ({ value: t.id, label: t.fullName }));
   const canSeeParts = can(user, "stock", "read");
   const canMoveParts = can(user, "stock", "create") || can(user, "stock", "update");
-  const [partMoves, pickerParts, siteStores, suggested] = await Promise.all([
+  const [partMoves, pickerParts, siteStores, eqSuggested, planSuggested, steps] = await Promise.all([
     canSeeParts || w.partsCostCents ? workOrderParts(w.id) : Promise.resolve([]),
     canMoveParts && !locked ? partsForPicker(user, { siteId: w.siteId }) : Promise.resolve([]),
     canMoveParts && !locked ? storesFor(user, { siteId: w.siteId }) : Promise.resolve([]),
     canMoveParts && !locked && w.equipmentId ? equipmentParts(user, w.equipmentId) : Promise.resolve([]),
+    canMoveParts && !locked && w.preventivePlanId ? planPartsForWorkOrder(w.id) : Promise.resolve([]),
+    workOrderSteps(w.id),
   ]);
+  // Pièces prévues par le plan préventif d'abord, puis la nomenclature de l'équipement.
+  const suggested = [...planSuggested, ...eqSuggested.filter((e) => !planSuggested.some((p) => p.id === e.id))];
   const totalCost = w.laborCostCents + w.partsCostCents + w.subcontractCostCents;
 
   return (
@@ -91,6 +97,7 @@ export default async function WorkOrderPage({ params, searchParams }: { params: 
           <Card title="Travail demandé">
             {w.description ? <p className="whitespace-pre-line break-words">{w.description}</p> : <p className="text-muted">Pas de description.</p>}
           </Card>
+          {steps.length > 0 && <StepsPanel woId={w.id} steps={steps} editable={canUpdate && !locked} />}
           <LaborPanel
             id={w.id}
             locked={locked}
@@ -151,6 +158,9 @@ export default async function WorkOrderPage({ params, searchParams }: { params: 
                 { label: "Commencé le", value: w.startedAt ? fmtDateTime(w.startedAt) : null },
                 { label: "Terminé le", value: w.finishedAt ? fmtDateTime(w.finishedAt) : null },
                 ...(w.externalRef ? [{ label: "Ancien n° (import)", value: <span className="font-mono">{w.externalRef}</span> }] : []),
+                ...(w.preventivePlanId
+                  ? [{ label: "Plan préventif", value: <Link className="text-accent hover:underline" href={`/preventif/${w.preventivePlanId}`}>{w.planName}</Link> }]
+                  : []),
                 { label: "Demande d'origine", value: w.requestId ? <Link className="font-mono text-accent hover:underline" href={`/demandes/${w.requestId}`}>{w.requestNumber}</Link> : null },
                 { label: "Créé par", value: w.createdBy ? `${w.createdBy}, le ${fmtDateTime(w.createdAt)}` : fmtDateTime(w.createdAt) },
               ]}
@@ -184,7 +194,7 @@ export default async function WorkOrderPage({ params, searchParams }: { params: 
             </ol>
           </Card>
           <p className="flex items-start gap-1.5 text-sm text-muted">
-            <Info className="mt-0.5 size-4 shrink-0" aria-hidden /> Opérations de gamme, sous-traitance, diagnostic et documents arrivent avec les prochains écrans.
+            <Info className="mt-0.5 size-4 shrink-0" aria-hidden /> Sous-traitance, diagnostic et documents arrivent avec les prochains écrans.
           </p>
         </div>
       </div>

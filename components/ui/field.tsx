@@ -14,11 +14,13 @@ export interface FieldProps {
   error?: string;
   required?: boolean;
   className?: string;
+  /** Libellé lu par les lecteurs d'écran mais non affiché (lignes d'un tableau de saisie). */
+  labelHidden?: boolean;
   children: React.ReactNode;
 }
 
 /** Enveloppe : libellé + contrôle + aide + erreur, reliés pour les lecteurs d'écran. */
-export function Field({ label, help, error, required, className, children }: FieldProps) {
+export function Field({ label, help, error, required, className, labelHidden, children }: FieldProps) {
   const id = React.useId();
   const helpId = help ? `${id}-help` : undefined;
   const errId = error ? `${id}-err` : undefined;
@@ -26,7 +28,7 @@ export function Field({ label, help, error, required, className, children }: Fie
   return (
     <Ctx.Provider value={{ id, describedBy, invalid: !!error, required }}>
       <div className={cn("flex flex-col gap-1.5", className)}>
-        <label htmlFor={id} className="text-base font-medium text-text">
+        <label htmlFor={id} className={labelHidden ? "sr-only" : "text-base font-medium text-text"}>
           {label}
           {required && (
             <>

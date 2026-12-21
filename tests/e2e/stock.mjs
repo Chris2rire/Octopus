@@ -157,7 +157,7 @@ await c.close();
   await t.waitForURL(/\/bons\/[0-9a-f-]{36}/);
   const panel = t.locator("section, div").filter({ has: t.getByRole("heading", { name: "Pièces", exact: true }) }).last();
   await panel.getByText("JOINT-SPI-40").waitFor();
-  await panel.getByText("Pièces habituelles de cet équipement").waitFor();
+  await panel.getByText("Pièces prévues pour cette intervention").waitFor();
   await panel.getByRole("button", { name: "Consommer ROU-6205-2RS" }).click();
   let d = t.getByRole("dialog");
   await d.getByLabel(/^Quantité/).fill("2");

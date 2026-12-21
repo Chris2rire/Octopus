@@ -12,10 +12,27 @@ export type PickerEquipment = { id: string; code: string; name: string; siteName
  * Motif « combobox » : flèches haut/bas, Entrée pour choisir, Échap pour fermer.
  * Le scan de QR code s'ajoutera ici (onglet « Scanner ») avec les étiquettes.
  */
-export function EquipmentPicker({ name, items, defaultValue, size = "md" }: { name: string; items: PickerEquipment[]; defaultValue?: string; size?: "md" | "lg" }) {
+export function EquipmentPicker({
+  name,
+  items,
+  defaultValue,
+  size = "md",
+  onChange,
+}: {
+  name: string;
+  items: PickerEquipment[];
+  defaultValue?: string;
+  size?: "md" | "lg";
+  /** Prévenu à chaque choix (ou retrait) d'équipement. */
+  onChange?: (id: string) => void;
+}) {
   const f = useField();
   const listId = React.useId();
-  const [value, setValue] = React.useState(defaultValue ?? "");
+  const [value, setValueState] = React.useState(defaultValue ?? "");
+  const setValue = (v: string) => {
+    setValueState(v);
+    onChange?.(v);
+  };
   const [query, setQuery] = React.useState("");
   const [open, setOpen] = React.useState(false);
   const [active, setActive] = React.useState(0);

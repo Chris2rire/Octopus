@@ -29,7 +29,7 @@ async function main() {
         meter_readings, meters, equipment_moves, equipment_parts, contract_equipment, equipment,
         locations, technician_skills, certifications, technician_absences, technicians,
         sessions, user_sites, users, sites, equipment_families, failure_codes, task_list_steps, task_lists,
-        dashboard_layouts, saved_filters, parts, part_stock, part_suppliers, suppliers, inventories, inventory_lines, stores cascade;
+        dashboard_layouts, saved_filters, parts, part_stock, part_suppliers, suppliers, inventories, inventory_lines, stores, task_lists, task_list_steps, meters, meter_readings, preventive_plans, preventive_plan_parts, job_runs cascade;
       alter sequence work_order_seq restart with 1;
       alter sequence work_request_seq restart with 1;
     `);
@@ -226,6 +226,64 @@ async function main() {
       await tx`update part_stock set quantity = quantity - 2 where part_id = ${part["JOINT-SPI-40"]} and store_id = ${store.MAG}`;
       await tx`update work_orders set parts_cost_cents = 840 where id = ${woPump.id}`;
     }
+
+    // Préventif : gammes, compteurs, relevés et plans
+    const paris = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+    const gamme = async (name: string, safety: string | null, steps: [string, number][]) => {
+      const [g] = await tx`insert into task_lists (name, safety_notes) values (${name}, ${safety}) returning id`;
+      let pos = 1;
+      for (const [label, min] of steps) await tx`insert into task_list_steps (task_list_id, position, label, duration_minutes) values (${g.id}, ${pos++}, ${label}, ${min})`;
+      return g.id as string;
+    };
+    const gGraissage = await gamme("Graissage des paliers de convoyeur", "Convoyeur consigné (cadenas personnel) avant toute intervention.", [
+      ["Consigner le convoyeur", 5], ["Nettoyer les graisseurs", 10], ["Graisser les paliers (2 coups de pompe par palier)", 20], ["Vérifier l'absence de bruit et de chauffe au redémarrage", 10],
+    ]);
+    const gCompresseur = await gamme("Entretien compresseur 500 h", "Consigner l'alimentation électrique et purger le réseau d'air avant intervention.", [
+      ["Consigner et purger", 10], ["Remplacer le filtre à air", 15], ["Contrôler le niveau d'huile, compléter si besoin", 10], ["Nettoyer le refroidisseur", 20], ["Contrôler la pression de service et les fuites", 15],
+    ]);
+    const gVidange = await gamme("Vidange de réducteur", "Laisser refroidir le réducteur : huile chaude.", [
+      ["Vidanger l'huile usagée", 20], ["Contrôler la présence de limaille sur le bouchon magnétique", 5], ["Remplir avec l'huile préconisée", 20], ["Contrôler le niveau après 5 min de marche", 10],
+    ]);
+    const [mHeures] = await tx`insert into meters (equipment_id, name, unit, kind) values (${eq["CMP-001"]}, 'Heures de fonctionnement', 'h', 'counter') returning id`;
+    for (const [d, v] of [[60, 11800], [30, 12010], [7, 12180], [0, 12230]] as const) {
+      await tx`insert into meter_readings (meter_id, value, read_at, read_by) values (${mHeures.id}, ${v}, ${daysAgo(d, 7)}, ${uid.jroux})`;
+    }
+    const [mTemp] = await tx`insert into meters (equipment_id, name, unit, kind, max_threshold) values (${eq["PMP-012"]}, 'Température du palier', '°C', 'measure', 80) returning id`;
+    for (const [d, v] of [[21, 61], [14, 64], [7, 66], [1, 71]] as const) {
+      await tx`insert into meter_readings (meter_id, value, read_at, read_by) values (${mTemp.id}, ${v}, ${daysAgo(d, 7)}, ${uid.kbenali})`;
+    }
+    const plan = async (cols: Record<string, unknown>) => {
+      const [p] = await tx`insert into preventive_plans ${tx(cols as Record<string, string>)} returning id`;
+      return p.id as string;
+    };
+    // 1. Mensuel, en retard : le BT ouvert « Graissage mensuel des paliers » (échéance hier) lui est rattaché.
+    const [woGraissage] = await tx`select id, due_at from work_orders where title = 'Graissage mensuel des paliers' and status not in ('closed','cancelled') limit 1`;
+    const graissageDue = paris(woGraissage.due_at);
+    const pGraissage = await plan({ name: "Graissage mensuel des paliers", equipment_id: eq["CNV-101"], task_list_id: gGraissage, trigger_kind: "calendar",
+      interval_value: 1, interval_unit: "month", anchor_on: graissageDue, lead_days: 7, estimated_minutes: 45, default_technician_id: tech.jroux, created_by: uid.cmartin });
+    await tx`update preventive_plans set next_due_at = ((${graissageDue}::date + interval '1 month')::date + time '18:00') at time zone 'Europe/Paris' where id = ${pGraissage}`;
+    await tx`update work_orders set preventive_plan_id = ${pGraissage} where id = ${woGraissage.id}`;
+    // 2. Compteur : toutes les 500 h (dernier entretien à 11 800 h, compteur à 12 230 h).
+    await plan({ name: "Entretien compresseur 500 h", equipment_id: eq["CMP-001"], task_list_id: gCompresseur, trigger_kind: "counter", meter_id: mHeures.id,
+      counter_step: 500, last_counter_value: 11800, estimated_minutes: 70, default_technician_id: tech.jroux, priority: 2, created_by: uid.cmartin });
+    // 3. Mesure : température du palier au-delà de 80 °C.
+    await plan({ name: "Surveillance de la température du palier", equipment_id: eq["PMP-012"], trigger_kind: "measure", meter_id: mTemp.id,
+      estimated_minutes: 60, priority: 2, instructions: "Contrôler le graissage et l'alignement, mesurer les vibrations.", created_by: uid.cmartin });
+    // 4. Semestriel recalculé à la clôture : la dernière vidange (BT clôturé il y a 20 jours) lui est rattachée.
+    const [woVidange] = await tx`select id, closed_at from work_orders where title = 'Vidange du réducteur (semestrielle)' limit 1`;
+    const vidangeDone = paris(woVidange.closed_at);
+    const pVidange = await plan({ name: "Vidange semestrielle du réducteur", equipment_id: eq["MLX-002"], task_list_id: gVidange, trigger_kind: "calendar",
+      interval_value: 6, interval_unit: "month", reschedule_from: "completion", lead_days: 14, estimated_minutes: 55, default_technician_id: tech.kbenali, created_by: uid.cmartin });
+    await tx`update preventive_plans set anchor_on = (${vidangeDone}::date + interval '6 months')::date,
+             next_due_at = ((${vidangeDone}::date + interval '6 months')::date + time '18:00') at time zone 'Europe/Paris', last_done_at = ${woVidange.closed_at}
+             where id = ${pVidange}`;
+    await tx`update work_orders set preventive_plan_id = ${pVidange} where id = ${woVidange.id}`;
+    await tx`insert into preventive_plan_parts (plan_id, part_id, quantity) values (${pVidange}, ${part["HUILE-ISO46"]}, 12)`;
+    // 5. Réglementaire annuel, à venir.
+    const pElec = await plan({ name: "Vérification électrique annuelle", equipment_id: eq["CMP-002"], trigger_kind: "calendar", wo_type: "regulatory",
+      interval_value: 1, interval_unit: "year", anchor_on: paris(daysAgo(-45, 8)), lead_days: 30, estimated_minutes: 120, priority: 2,
+      instructions: "Intervention du bureau de contrôle : accompagner le vérificateur et récupérer le rapport.", created_by: uid.cmartin });
+    await tx`update preventive_plans set next_due_at = ((anchor_on) + time '18:00') at time zone 'Europe/Paris' where id = ${pElec}`;
 
     // Absences (pour le planning)
     const day = (n: number) => daysAgo(-n, 12).toISOString().slice(0, 10);

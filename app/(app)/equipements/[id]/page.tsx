@@ -4,6 +4,8 @@ import { ClipboardList, Inbox, MoveRight, Pencil, Plus } from "lucide-react";
 import { can, requirePermission } from "@/lib/auth";
 import { equipmentHistory, getEquipment } from "@/lib/data/equipment";
 import { equipmentParts } from "@/lib/data/stock";
+import { listMeters, listPlans, todayParis } from "@/lib/data/preventive";
+import { NextDue, PlanStatusBadge, triggerLabel } from "../../preventif/plan-ui";
 import { Button } from "@/components/ui/button";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Breadcrumb, Card, DescriptionList, EmptyState } from "@/components/ui/display";
@@ -28,6 +30,11 @@ export default async function EquipmentDetailPage({ params, searchParams }: { pa
   const canEdit = can(user, "equipment", "update");
   const canSeeParts = can(user, "stock", "read");
   const parts = canSeeParts ? await equipmentParts(user, id) : [];
+  const canSeePrev = can(user, "preventive", "read");
+  const [plans, meters] = await Promise.all([
+    canSeePrev ? listPlans(user, { equipmentId: id }) : Promise.resolve([]),
+    can(user, "meters", "read") ? listMeters(user, { equipmentId: id }) : Promise.resolve([]),
+  ]);
 
   return (
     <div className="flex flex-col gap-5">
@@ -144,7 +151,51 @@ export default async function EquipmentDetailPage({ params, searchParams }: { pa
                   </ol>
                 ),
             },
-            { value: "preventif", label: "Préventif", disabled: true, content: null },
+            {
+              value: "preventif",
+              label: "Préventif",
+              count: plans.length || undefined,
+              disabled: !canSeePrev,
+              content: (
+                <div className="flex flex-col gap-4 py-2">
+                  {plans.length === 0 ? (
+                    <p className="text-base text-muted">Aucun plan préventif sur cet équipement.</p>
+                  ) : (
+                    <ul className="divide-y divide-border">
+                      {plans.map((p) => (
+                        <li key={p.id} className="flex flex-wrap items-start justify-between gap-3 py-2.5">
+                          <span className="min-w-0">
+                            <Link href={`/preventif/${p.id}`} className="font-medium text-accent hover:underline">{p.name}</Link>
+                            <span className="block text-sm text-muted">{triggerLabel(p)}</span>
+                          </span>
+                          <span className="flex items-start gap-3 text-sm">
+                            <NextDue p={p} today={todayParis()} />
+                            <PlanStatusBadge p={p} />
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {meters.length > 0 && (
+                    <div>
+                      <h4 className="text-sm font-semibold">Compteurs et mesures</h4>
+                      <ul className="mt-1 flex flex-wrap gap-2">
+                        {meters.map((m) => (
+                          <li key={m.id}>
+                            <Link href={`/releves/${m.id}`} className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-sm hover:bg-surface">
+                              {m.name} : <strong className="tabular">{m.lastValue !== null ? `${m.lastValue.toLocaleString("fr-FR")} ${m.unit}` : "—"}</strong>
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {can(user, "preventive", "create") && (
+                    <Link href={`/preventif/nouveau?equipement=${id}`} className="self-start text-sm font-medium text-accent hover:underline">Créer un plan pour cet équipement</Link>
+                  )}
+                </div>
+              ),
+            },
             {
               value: "pieces",
               label: "Pièces",

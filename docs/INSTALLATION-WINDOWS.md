@@ -131,6 +131,10 @@ powershell -ExecutionPolicy Bypass -File .\windows\restore.ps1 -File "C:\Octopus
 - Le fichier `C:\Octopus\windows\octopus.env` contient le mot de passe de la base. Seuls les administrateurs et le compte SYSTEM peuvent le lire.
 - Le pare-feu n'ouvre le port qu'aux réseaux « Domaine » et « Privé », jamais au réseau « Public ».
 
+## Préventif automatique
+
+Les bons de travail préventifs sont créés par Octopus lui-même : une minute après le démarrage, puis toutes les 30 minutes. Aucune tâche Windows supplémentaire n'est nécessaire. Le dernier passage est indiqué en bas de la page « Plans préventifs ». Pour suspendre cette création automatique (par exemple pendant une reprise de données), ajoutez `PREVENTIVE_AUTO=off` dans `windows\octopus.env` puis redémarrez Octopus.
+
 ## En cas de problème
 
 **« Cannot read properties of null (reading 'useContext') » pendant la compilation** : la compilation avait été lancée depuis un chemin écrit avec une autre casse que le vrai dossier (`C:\octopus` au lieu de `C:\Octopus`). Depuis la version du 21/12/2026, les scripts corrigent eux-mêmes la casse et repartent d'une compilation propre : relancez simplement la mise à jour.

@@ -107,14 +107,14 @@ export function WorkOrderPartsPanel({
 
       {editable && notYetTaken.length > 0 && (
         <div className="mt-4 border-t border-border pt-3">
-          <h4 className="text-sm font-semibold">Pièces habituelles de cet équipement</h4>
+          <h4 className="text-sm font-semibold">Pièces prévues pour cette intervention</h4>
           <ul className="mt-1 divide-y divide-border">
             {notYetTaken.map((s) => (
               <li key={s.id} className="flex flex-wrap items-center gap-2 py-2">
                 <span className="min-w-0 flex-1">
                   <span className="font-mono text-sm">{s.reference}</span> {s.name}
                   <span className={s.stock > 0 ? "block text-xs text-muted" : "block text-xs font-medium text-danger"}>
-                    {fmtQty(s.quantity)} {s.unit} sur l&apos;équipement · {s.stock > 0 ? `${fmtQty(s.stock)} ${s.unit} en stock` : "en rupture"}
+                    {fmtQty(s.quantity)} {s.unit} prévu(s) · {s.stock > 0 ? `${fmtQty(s.stock)} ${s.unit} en stock` : "en rupture"}
                   </span>
                 </span>
                 {s.stock > 0 && (

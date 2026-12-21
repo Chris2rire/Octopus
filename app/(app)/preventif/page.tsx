@@ -1,9 +1,150 @@
-import { StubPage } from "@/components/stub-page";
-import { requirePermission } from "@/lib/auth";
+import Link from "next/link";
+import { CalendarClock, ListChecks, Plus, Search } from "lucide-react";
+import { can, requirePermission } from "@/lib/auth";
+import { lastJobRun, listPlans, todayParis } from "@/lib/data/preventive";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { EmptyState, PageHeader } from "@/components/ui/display";
+import { FilterLink } from "@/components/filter-link";
+import { fmtDateTime } from "@/lib/format";
+import { GenerateButton } from "./plan-buttons";
+import { NextDue, PlanStatusBadge, triggerLabel } from "./plan-ui";
 
 export const metadata = { title: "Plans préventifs — Octopus" };
 
-export default async function Page() {
-  await requirePermission("preventive", "read");
-  return <StubPage id="S13" title="Plans préventifs" description="Plans de maintenance préventive, prochaines échéances et retards." />;
+export default async function PlansPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string; retard?: string; declenchement?: string; type?: string; etat?: string }>;
+}) {
+  const user = await requirePermission("preventive", "read");
+  const sp = await searchParams;
+  const trigger = ["calendar", "counter", "measure"].includes(sp.declenchement ?? "") ? sp.declenchement : undefined;
+  const status = ["active", "suspended", "draft"].includes(sp.etat ?? "") ? sp.etat : undefined;
+  const [rows, all, run] = await Promise.all([
+    listPlans(user, { q: sp.q, late: sp.retard === "1", trigger, type: sp.type === "regulatory" ? "regulatory" : undefined, status }),
+    listPlans(user),
+    lastJobRun(),
+  ]);
+  const today = todayParis();
+  const lateCount = all.filter((p) => p.late).length;
+  const keep = { q: sp.q, retard: sp.retard, declenchement: sp.declenchement, type: sp.type, etat: sp.etat };
+  const filtered = Object.values(keep).some(Boolean);
+  const canCreate = can(user, "preventive", "create");
+
+  return (
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        title="Plans préventifs"
+        description="Ce qui doit être fait, sur quel équipement et à quel rythme. Les bons de travail sont créés automatiquement à l'échéance."
+        actions={
+          <>
+            <Button asChild variant="secondary">
+              <Link href="/gammes"><ListChecks /> Gammes</Link>
+            </Button>
+            {canCreate && <GenerateButton />}
+            {canCreate && (
+              <Button asChild>
+                <Link href="/preventif/nouveau"><Plus /> Nouveau plan</Link>
+              </Button>
+            )}
+          </>
+        }
+      />
+
+      <div className="flex flex-wrap items-center gap-2">
+        <form role="search" className="relative w-full sm:w-72">
+          <label htmlFor="plan-q" className="sr-only">Rechercher un plan</label>
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
+          <input id="plan-q" name="q" defaultValue={sp.q} placeholder="Plan ou équipement" className="h-9 w-full rounded-md border border-border-input bg-bg pl-9 pr-3 text-base max-lg:h-11" />
+          {Object.entries(keep).filter(([k, v]) => k !== "q" && v).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+        </form>
+        <FilterLink param="retard" value="1" label={`En retard${lateCount ? ` (${lateCount})` : ""}`} current={sp.retard} extra={{ ...keep, retard: undefined }} />
+        <FilterLink param="declenchement" value="calendar" label="Calendrier" current={sp.declenchement} extra={{ ...keep, declenchement: undefined }} />
+        <FilterLink param="declenchement" value="counter" label="Compteur" current={sp.declenchement} extra={{ ...keep, declenchement: undefined }} />
+        <FilterLink param="declenchement" value="measure" label="Mesure" current={sp.declenchement} extra={{ ...keep, declenchement: undefined }} />
+        <FilterLink param="type" value="regulatory" label="Réglementaires" current={sp.type} extra={{ ...keep, type: undefined }} />
+        <FilterLink param="etat" value="suspended" label="Suspendus" current={sp.etat} extra={{ ...keep, etat: undefined }} />
+      </div>
+
+      {rows.length === 0 ? (
+        <EmptyState
+          icon={<CalendarClock />}
+          title={filtered ? "Aucun plan ne correspond" : "Aucun plan préventif"}
+          action={
+            filtered ? (
+              <Button asChild variant="secondary"><Link href="/preventif">Effacer les filtres</Link></Button>
+            ) : canCreate ? (
+              <Button asChild><Link href="/preventif/nouveau"><Plus /> Créer le premier plan</Link></Button>
+            ) : undefined
+          }
+        >
+          {filtered
+            ? "Modifiez la recherche ou retirez un filtre."
+            : "Un plan décrit une intervention à répéter : tous les mois, toutes les 500 heures, ou quand une mesure dépasse un seuil."}
+        </EmptyState>
+      ) : (
+        <>
+          <div className="relative overflow-x-auto rounded-lg border border-border bg-bg max-md:hidden">
+            <table className="w-full border-collapse text-base">
+              <caption className="sr-only">Plans préventifs</caption>
+              <thead className="bg-surface text-left text-sm text-muted">
+                <tr className="border-b border-border">
+                  <th scope="col" className="px-3 py-2 font-medium">Plan</th>
+                  <th scope="col" className="px-3 py-2 font-medium">Équipement</th>
+                  <th scope="col" className="px-3 py-2 font-medium">Déclenchement</th>
+                  <th scope="col" className="px-3 py-2 font-medium">Prochaine échéance</th>
+                  <th scope="col" className="px-3 py-2 font-medium">BT en cours</th>
+                  <th scope="col" className="px-3 py-2 font-medium">État</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((p) => (
+                  <tr key={p.id} className="border-b border-border align-top last:border-b-0 hover:bg-surface">
+                    <td className="px-3 py-2.5">
+                      <Link href={`/preventif/${p.id}`} className="font-medium text-accent hover:underline">{p.name}</Link>
+                      {p.woType === "regulatory" && <Badge tone="info" className="ml-2">Réglementaire</Badge>}
+                      {p.taskListName && <span className="block text-xs text-muted">Gamme : {p.taskListName}</span>}
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <Link href={`/equipements/${p.equipmentId}`} className="hover:underline">
+                        <span className="font-mono text-sm">{p.equipmentCode}</span>
+                        <span className="block text-sm text-muted">{p.equipmentName}</span>
+                      </Link>
+                    </td>
+                    <td className="px-3 py-2.5 text-sm">{triggerLabel(p)}</td>
+                    <td className="px-3 py-2.5"><NextDue p={p} today={today} /></td>
+                    <td className="px-3 py-2.5 text-sm">
+                      {p.openWoId ? (
+                        <Link href={`/bons/${p.openWoId}`} className="font-mono text-accent hover:underline">{p.openWoNumber}</Link>
+                      ) : (
+                        <span className="text-muted">—</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-2.5"><PlanStatusBadge p={p} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <ul className="flex flex-col gap-2 md:hidden">
+            {rows.map((p) => (
+              <li key={p.id} className="rounded-lg border border-border bg-bg p-3">
+                <div className="flex items-start justify-between gap-2">
+                  <Link href={`/preventif/${p.id}`} className="min-w-0 font-medium text-accent hover:underline">{p.name}</Link>
+                  <PlanStatusBadge p={p} />
+                </div>
+                <p className="text-sm text-muted"><span className="font-mono">{p.equipmentCode}</span> · {triggerLabel(p)}</p>
+                <div className="mt-2 text-sm"><NextDue p={p} today={today} /></div>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <p className="text-sm text-muted">
+        Les bons de travail sont créés automatiquement toutes les 30 minutes.
+        {run && ` Dernière vérification : ${fmtDateTime(run.startedAt)}${run.details?.created?.length ? ` (${run.details.created.length} bon(s) créé(s))` : ""}.`}
+      </p>
+    </div>
+  );
 }
