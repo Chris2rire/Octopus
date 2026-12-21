@@ -131,9 +131,21 @@ powershell -ExecutionPolicy Bypass -File .\windows\restore.ps1 -File "C:\Octopus
 - Le fichier `C:\Octopus\windows\octopus.env` contient le mot de passe de la base. Seuls les administrateurs et le compte SYSTEM peuvent le lire.
 - Le pare-feu n'ouvre le port qu'aux réseaux « Domaine » et « Privé », jamais au réseau « Public ».
 
-## Préventif automatique
+## Tâches planifiées
 
-Les bons de travail préventifs sont créés par Octopus lui-même : une minute après le démarrage, puis toutes les 30 minutes. Aucune tâche Windows supplémentaire n'est nécessaire. Le dernier passage est indiqué en bas de la page « Plans préventifs ». Pour suspendre cette création automatique (par exemple pendant une reprise de données), ajoutez `PREVENTIVE_AUTO=off` dans `windows\octopus.env` puis redémarrez Octopus.
+Octopus lance lui-même ses tâches régulières, sans tâche Windows supplémentaire. Elles se règlent dans **Pilotage → Tâches planifiées** (profil administrateur) : fréquence (intervalle, certains jours à une heure donnée, une fois par mois), activation, lancement immédiat, historique des exécutions.
+
+| Tâche | Par défaut |
+| --- | --- |
+| Création des BT préventifs à échéance | toutes les 30 minutes |
+| Nettoyage des sessions expirées | chaque jour à 03:30 |
+| Nettoyage de l'historique des tâches (plus de 6 mois) | le dimanche à 04:00 |
+
+Les heures sont celles de l'usine (heure de Paris, changements d'heure compris). Si le serveur était arrêté à l'heure prévue, la tâche part dans la minute qui suit son redémarrage.
+
+La **sauvegarde** reste une tâche Windows (« Octopus - sauvegarde », chaque nuit à 2 h) : son résultat s'affiche sur le même écran, avec une alerte s'il n'y a pas eu de sauvegarde réussie depuis 36 heures.
+
+Pour couper la création automatique des BT préventifs (par exemple pendant une reprise de données), désactivez la tâche à l'écran, ou ajoutez `PREVENTIVE_AUTO=off` dans `windows\octopus.env` puis redémarrez Octopus. `JOBS_AUTO=off` arrête toutes les tâches.
 
 ## Éditions : logo et modèles Crystal
 

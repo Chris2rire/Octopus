@@ -6,7 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   BarChart3, Boxes, CalendarDays, ClipboardList, Factory, Inbox, LayoutDashboard, Menu as MenuIcon,
-  Package, Plus, Search, Settings, ShoppingCart, Users, Wrench, Gauge, ChevronsLeft, ChevronsRight, LogOut, X, UserRound, ListChecks } from "lucide-react";
+  Package, Plus, Search, Settings, ShoppingCart, Users, Wrench, Gauge, ChevronsLeft, ChevronsRight, LogOut, X, UserRound, ListChecks, CalendarClock } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { Button, IconButton } from "./ui/button";
 import { Menu, MenuItem, MenuSeparator } from "./ui/overlays";
@@ -16,7 +16,7 @@ export type NavEntry = { label: string; href: string; icon: keyof typeof icons; 
 const icons = {
   home: LayoutDashboard, inbox: Inbox, wo: ClipboardList, planning: CalendarDays, factory: Factory,
   wrench: Wrench, gauge: Gauge, package: Package, boxes: Boxes, cart: ShoppingCart, chart: BarChart3,
-  users: Users, settings: Settings, list: ListChecks,
+  users: Users, settings: Settings, list: ListChecks, clock: CalendarClock,
 };
 
 function isActive(pathname: string, href: string) {

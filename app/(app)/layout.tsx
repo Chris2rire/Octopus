@@ -25,6 +25,7 @@ const NAV: (Omit<NavEntry, "count"> & { module: Module | null })[] = [
   { label: "Achats", href: "/achats", icon: "cart", group: "Stock et achats", module: "purchasing" },
   { label: "Indicateurs", href: "/indicateurs", icon: "chart", group: "Pilotage", module: "analytics" },
   { label: "Intervenants", href: "/intervenants", icon: "users", group: "Pilotage", module: "technicians" },
+  { label: "Tâches planifiées", href: "/taches", icon: "clock", group: "Pilotage", module: "admin" },
   { label: "Paramétrage", href: "/parametres", icon: "settings", group: "Pilotage", module: "admin" },
 ];
 

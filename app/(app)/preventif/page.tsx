@@ -2,6 +2,8 @@ import Link from "next/link";
 import { CalendarClock, FileUp, ListChecks, Plus, Search } from "lucide-react";
 import { can, requirePermission } from "@/lib/auth";
 import { lastJobRun, listPlans, todayParis } from "@/lib/data/preventive";
+import { sql } from "@/lib/db";
+import { scheduleLabel, type Schedule } from "@/lib/domain/schedule";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState, PageHeader } from "@/components/ui/display";
@@ -21,10 +23,11 @@ export default async function PlansPage({
   const sp = await searchParams;
   const trigger = ["calendar", "counter", "measure"].includes(sp.declenchement ?? "") ? sp.declenchement : undefined;
   const status = ["active", "suspended", "draft"].includes(sp.etat ?? "") ? sp.etat : undefined;
-  const [rows, all, run] = await Promise.all([
+  const [rows, all, run, job] = await Promise.all([
     listPlans(user, { q: sp.q, late: sp.retard === "1", trigger, type: sp.type === "regulatory" ? "regulatory" : undefined, status }),
     listPlans(user),
     lastJobRun(),
+    sql<{ enabled: boolean; schedule: Schedule }[]>`select enabled, schedule from scheduled_jobs where key = 'preventive'`.then((r) => r[0] ?? null),
   ]);
   const today = todayParis();
   const lateCount = all.filter((p) => p.late).length;
@@ -150,8 +153,10 @@ export default async function PlansPage({
         </>
       )}
       <p className="text-sm text-muted">
-        Les bons de travail sont créés automatiquement toutes les 30 minutes.
+        Les bons de travail sont créés automatiquement par la tâche « Création des BT préventifs à échéance »
+        {job ? ` (${scheduleLabel(job.schedule).toLowerCase()}${job.enabled ? "" : ", actuellement désactivée"})` : ""}.
         {run && ` Dernière vérification : ${fmtDateTime(run.startedAt)}${run.details?.created?.length ? ` (${run.details.created.length} bon(s) créé(s))` : ""}.`}
+        {can(user, "admin", "read") && <> <Link href="/taches" className="font-medium text-accent hover:underline">Voir les tâches planifiées</Link></>}
       </p>
     </div>
   );

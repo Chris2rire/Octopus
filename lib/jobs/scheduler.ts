@@ -1,25 +1,33 @@
 import "server-only";
-import { generateDue } from "../data/preventive";
+import { ensureJobs, tick } from "./engine";
 
 /*
- * Tâches planifiées, lancées dans le processus du serveur (instrumentation.ts) :
- * la génération des BT préventifs une minute après le démarrage, puis toutes les 30 minutes.
- * Un verrou en base garantit une seule génération à la fois. Désactivable avec PREVENTIVE_AUTO=off.
+ * Planificateur, lancé dans le processus du serveur (instrumentation.ts) : un passage 30 s après le démarrage,
+ * puis toutes les minutes. Chaque tâche suit sa propre planification (écran « Tâches planifiées »).
+ * JOBS_AUTO=off coupe tout le planificateur ; PREVENTIVE_AUTO=off coupe seulement la création des BT préventifs.
  */
 let started = false;
+let busy = false;
 
 export function startScheduler() {
-  if (started || process.env.PREVENTIVE_AUTO === "off") return;
+  if (started || process.env.JOBS_AUTO === "off") return;
   started = true;
-  const run = async () => {
+  const skip = process.env.PREVENTIVE_AUTO === "off" ? ["preventive"] : [];
+  const pass = async () => {
+    if (busy) return;
+    busy = true;
     try {
-      const r = await generateDue({ source: "automatique" });
-      if (r.created.length) console.log(`[préventif] ${r.created.length} BT créé(s) : ${r.created.map((c) => c.number).join(", ")}`);
-      if (r.errors.length) console.error("[préventif] erreurs :", r.errors.join(" | "));
+      await ensureJobs();
+      for (const { key, result } of await tick({ skip })) {
+        if (result.skipped) continue;
+        (result.ok ? console.log : console.error)(`[tâches] ${key} : ${result.summary}`);
+      }
     } catch (e) {
-      console.error("[préventif] génération impossible :", e instanceof Error ? e.message : e);
+      console.error("[tâches] passage impossible :", e instanceof Error ? e.message : e);
+    } finally {
+      busy = false;
     }
   };
-  setTimeout(run, 60_000).unref();
-  setInterval(run, 30 * 60_000).unref();
+  setTimeout(pass, 30_000).unref();
+  setInterval(pass, 60_000).unref();
 }
