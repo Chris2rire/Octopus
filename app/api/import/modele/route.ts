@@ -12,7 +12,7 @@ const examples: Record<ImportKind, Record<string, string | number | Date>[]> = {
     { code: "PMP-012", name: "Pompe de relevage", site: "PRINC", location: "Bâtiment A > Ligne 2", family: "Pompes", criticality: 2, status: "À l'arrêt" },
   ],
   historique: [
-    { ref: "OT-2024-0153", equipment: "CMP-001", type: "Correctif", title: "Fuite d'huile au joint d'arbre", start: new Date(Date.UTC(2024, 1, 12, 9, 15)), technician: "Karim Benali", hours: 2.5, partsCost: 85, downtime: 120, priority: 2, report: "Joint à lèvre remplacé, niveau d'huile complété." },
+    { ref: "OT-2024-0153", equipment: "CMP-001", type: "Correctif", title: "Fuite d'huile au joint d'arbre", start: new Date(Date.UTC(2024, 1, 12, 9, 15)), technician: "Karim Benali (1,5 h) ; Julie Roux (1 h)", hours: 2.5, partsCost: 85, downtime: 120, priority: 2, report: "Joint à lèvre remplacé, niveau d'huile complété." },
     { ref: "OT-2024-0201", equipment: "CMP-001", type: "Préventif", title: "Vidange et remplacement des filtres", start: new Date(Date.UTC(2024, 2, 4)), technician: "Julie Roux", hours: 1.5, partsCost: 140, report: "RAS." },
     { ref: "OT-2024-0230", equipment: "PMP-012", type: "Réglementaire", title: "Contrôle électrique annuel", start: new Date(Date.UTC(2024, 3, 2)), end: new Date(Date.UTC(2024, 3, 2)), subcontractCost: 320, report: "Rapport du bureau de contrôle sans réserve." },
   ],
@@ -107,7 +107,7 @@ export async function GET(req: Request) {
           "Import de l'historique des bons de travail dans Octopus",
           "1. Importez d'abord les équipements. 2. Remplissez la première feuille (« Historique »), une ligne par intervention passée.",
           "3. Dans Octopus : Bons de travail > Importer l'historique, déposez ce fichier, cliquez sur « Vérifier » puis sur « Importer ».",
-          "Les bons importés sont clôturés et rejoignent l'historique et les indicateurs des équipements. Avec un « Ancien n° », un même bon n'est jamais importé deux fois.",
+          "Les bons « Clos » (statut par défaut) rejoignent l'historique et les indicateurs des équipements ; les autres (À faire, En cours…) sont créés ouverts. Avec un « Ancien n° », un même bon n'est jamais importé deux fois.",
         ];
   intro.forEach((t, i) => {
     const r = help.addRow([t]);

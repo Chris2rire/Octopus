@@ -278,6 +278,29 @@ const typeOf = (v: string | null) => {
   throw new RowError(`Type « ${v} » non reconnu : Correctif, Préventif, Réglementaire ou Amélioration.`);
 };
 
+const woStatusOf = (v: string) => {
+  const f = fold(v);
+  if (/^(clos|close|cloture|cloturee|termine|terminee|fait|realise)$/.test(f)) return "closed" as const;
+  if (/^(a faire|afaire|ouvert|nouveau|a planifier|en attente)$/.test(f)) return "draft" as const;
+  if (/^(planifie|planifiee)$/.test(f)) return "planned" as const;
+  if (/^(en cours)$/.test(f)) return "in_progress" as const;
+  if (/piece/.test(f)) return "waiting_parts" as const;
+  if (/^(annule|annulee|abandonne)$/.test(f)) return "cancelled" as const;
+  throw new RowError(`Statut « ${v} » non reconnu : Clos, À faire, En cours, Attente de pièces ou Annulé.`);
+};
+
+/** « DUPONT Jean (2 h) ; MARTIN Paul (1,5) » → noms et heures. */
+export function splitTechnicians(v: string | null): { name: string; hours: number | null }[] {
+  if (!v) return [];
+  return v.split(/\s*[;+\n]\s*|\s+\/\s+/).map((part) => part.trim()).filter(Boolean).map((part) => {
+    const m = part.match(/^(.*?)\s*[(:]\s*(\d+(?:[.,]\d+)?)\s*h?\s*\)?$/i);
+    if (!m) return { name: part, hours: null };
+    const h = Number(m[2].replace(",", "."));
+    if (!Number.isFinite(h) || h < 0 || h > 2000) throw new RowError(`Heures illisibles pour « ${m[1]} ».`);
+    return { name: m[1].trim(), hours: h };
+  });
+}
+
 export async function importHistory(user: CurrentUser, parsed: ParsedFile, opts: { commit: boolean }) {
   const report = newReport("historique", parsed, opts.commit);
   if (parsed.missing.length) return report;
@@ -350,7 +373,10 @@ export async function importHistory(user: CurrentUser, parsed: ParsedFile, opts:
           const start = date(v.start);
           if (start === null) throw new RowError("Date de début obligatoire.");
           if (start === "invalid") throw new RowError(`Date de début « ${text(v.start)} » illisible (format attendu : 15/03/2024 ou 15/03/2024 08:30).`);
-          if (start.at.getTime() > Date.now() + 86400000) throw new RowError("Date de début dans le futur : l'historique ne concerne que des interventions passées.");
+          const statusRaw = text(v.status);
+          const st = statusRaw === null ? "closed" : woStatusOf(statusRaw);
+          const isClosed = st === "closed";
+          if (isClosed && start.at.getTime() > Date.now() + 86400000) throw new RowError("Date de début dans le futur pour un bon clos : indiquez son statut (À faire…) ou corrigez la date.");
           const hours = num(v.hours);
           if (hours !== null && (Number.isNaN(hours) || hours < 0 || hours > 2000)) throw new RowError(`Temps passé « ${text(v.hours)} » illisible.`);
           const minutes = hours ? Math.round(hours * 60) : 0;
@@ -374,22 +400,38 @@ export async function importHistory(user: CurrentUser, parsed: ParsedFile, opts:
           const prioRaw = num(v.priority);
           if (prioRaw !== null && !(Number.isInteger(prioRaw) && prioRaw >= 1 && prioRaw <= 4)) throw new RowError("Priorité : 1, 2, 3 ou 4.");
 
-          const techName = text(v.technician);
-          const tech = techName ? await technician(eq.siteId, techName.slice(0, 120)) : minutes > 0 ? await technician(eq.siteId, "Intervenant non renseigné") : null;
-          const labor = laborGiven ?? (tech ? Math.round((minutes * tech.cost) / 60) : 0);
+          // Un ou plusieurs intervenants : « DUPONT Jean (2 h) ; MARTIN Paul (1,5) ». Sans heures : le temps total va au premier.
+          const people = splitTechnicians(text(v.technician));
+          const given = people.reduce((s, p) => s + (p.hours ?? 0), 0);
+          if (people.length > 1 && people.some((p) => p.hours === null)) throw new RowError("Plusieurs intervenants : indiquez les heures de chacun, ex. « DUPONT Jean (2 h) ; MARTIN Paul (1,5 h) ».");
+          const totalMin = minutes || Math.round(given * 60);
+          const shares = people.length === 0
+            ? (totalMin > 0 ? [{ name: "Intervenant non renseigné", minutes: totalMin }] : [])
+            : people.length === 1 && people[0].hours === null
+              ? [{ name: people[0].name, minutes: totalMin }]
+              : people.map((p) => ({ name: p.name, minutes: Math.round((p.hours ?? 0) * 60) }));
+          const crew: { id: string; cost: number; minutes: number }[] = [];
+          for (const s of shares) crew.push({ ...(await technician(eq.siteId, s.name.slice(0, 120))), minutes: s.minutes });
+          const computed = crew.reduce((s, c) => s + Math.round((c.minutes * c.cost) / 60), 0);
+          const labor = laborGiven ?? computed;
+          const crewMin = crew.reduce((s, c) => s + c.minutes, 0);
+          if (!endRaw && crewMin > minutes) end = new Date(start.at.getTime() + crewMin * 60000);
 
           const [wo] = await sp<{ id: string }[]>`
-            insert into work_orders (site_id, equipment_id, wo_type, title, priority, status, started_at, finished_at, closed_at, closed_by,
-                                     report, downtime_minutes, labor_cost_cents, parts_cost_cents, subcontract_cost_cents,
+            insert into work_orders (site_id, equipment_id, wo_type, title, description, priority, status, started_at, finished_at, closed_at, closed_by,
+                                     due_at, report, downtime_minutes, labor_cost_cents, parts_cost_cents, subcontract_cost_cents,
                                      planned_minutes, external_ref, created_by, created_at)
-            values (${eq.siteId}, ${eq.id}, ${woType}, ${title.slice(0, 160)}, ${prioRaw ?? 3}, 'closed', ${start.at}, ${end}, ${end}, ${user.id},
-                    ${text(v.report)}, ${downtime === null ? null : Math.round(downtime)}, ${labor}, ${parts}, ${sub},
-                    ${minutes}, ${ref}, ${user.id}, ${start.at})
+            values (${eq.siteId}, ${eq.id}, ${woType}, ${title.slice(0, 160)}, ${text(v.description)}, ${prioRaw ?? 3}, ${st},
+                    ${isClosed || st === "in_progress" || crewMin > 0 ? start.at : null}, ${isClosed ? end : null}, ${isClosed ? end : null}, ${isClosed ? user.id : null},
+                    ${isClosed ? null : start.at}, ${text(v.report)}, ${downtime === null ? null : Math.round(downtime)}, ${labor}, ${parts}, ${sub},
+                    ${crewMin}, ${ref}, ${user.id}, ${start.at})
             returning id`;
-          if (tech && minutes > 0) {
+          for (const c of crew) {
+            if (c.minutes <= 0) continue;
+            const share = laborGiven !== null && crewMin > 0 ? Math.round((laborGiven * c.minutes) / crewMin) : Math.round((c.minutes * c.cost) / 60);
             await sp`insert into work_order_labor (work_order_id, technician_id, kind, started_at, ended_at, minutes, hourly_cost_cents, comment)
-                     values (${wo.id}, ${tech.id}, 'work', ${start.at}, ${new Date(start.at.getTime() + minutes * 60000)}, ${minutes},
-                             ${Math.round((labor * 60) / minutes)}, 'Import de l''historique')`;
+                     values (${wo.id}, ${c.id}, 'work', ${start.at}, ${new Date(start.at.getTime() + c.minutes * 60000)}, ${c.minutes},
+                             ${Math.round((share * 60) / c.minutes)}, 'Import de l''historique')`;
           }
           await sp`insert into audit_log (entity_type, entity_id, action, user_id) values ('work_order', ${wo.id}, 'import:create', ${user.id})`;
           if (ref) refs.add(`${eq.siteId}|${ref.toUpperCase()}`);

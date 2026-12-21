@@ -38,7 +38,7 @@ export const historyColumns: ColumnDef[] = [
   { key: "title", header: "Intitulé", required: true, width: 40, help: "Résumé de l'intervention. Ex. : Remplacement du roulement côté moteur.", aliases: ["libelle", "objet", "travaux", "designation"] },
   { key: "start", header: "Date de début", required: true, width: 16, help: "Date (et heure si connue) du début : 15/03/2024 ou 15/03/2024 08:30.", aliases: ["date", "debut", "date debut", "date intervention", "date d intervention"] },
   { key: "end", header: "Date de fin", width: 16, help: "Date de fin. Par défaut : la date de début (plus le temps passé).", aliases: ["fin", "date fin", "date de cloture", "cloture"] },
-  { key: "technician", header: "Intervenant", width: 20, help: "Nom de l'intervenant. S'il n'existe pas, une fiche « ancien intervenant » est créée (désactivée).", aliases: ["technicien", "intervenants", "realise par", "executant"] },
+  { key: "technician", header: "Intervenant", width: 20, help: "Nom de l'intervenant. Plusieurs : « DUPONT Jean (2 h) ; MARTIN Paul (1,5 h) ». S'il n'existe pas, une fiche « ancien intervenant » est créée (désactivée).", aliases: ["technicien", "intervenants", "realise par", "executant"] },
   { key: "hours", header: "Temps passé (h)", width: 14, help: "Heures de main-d'œuvre. Ex. : 1,5 pour 1 h 30.", aliases: ["temps passe", "temps", "duree", "heures", "duree h", "temps h"] },
   { key: "laborCost", header: "Coût main-d'œuvre (€)", width: 18, help: "Si vide, calculé avec le coût horaire de l'intervenant.", aliases: ["cout main d oeuvre", "cout mo", "main d oeuvre"] },
   { key: "partsCost", header: "Coût pièces (€)", width: 14, help: "Montant des pièces consommées.", aliases: ["cout pieces", "pieces", "cout des pieces"] },
@@ -46,6 +46,8 @@ export const historyColumns: ColumnDef[] = [
   { key: "downtime", header: "Arrêt de production (min)", width: 18, help: "Durée de l'arrêt de production causé, en minutes.", aliases: ["arret de production", "arret", "duree d arret", "temps d arret"] },
   { key: "priority", header: "Priorité", width: 10, help: "1 = urgente … 4 = basse. Par défaut : 3.", list: ["1", "2", "3", "4"], aliases: ["priorite", "urgence"] },
   { key: "report", header: "Compte rendu", width: 50, help: "Ce qui a été constaté et fait.", aliases: ["compte-rendu", "rapport", "commentaire", "observations", "travaux realises"] },
+  { key: "description", header: "Description", width: 50, help: "La demande ou les consignes de départ (ce qui était à faire).", aliases: ["demande", "travaux demandes", "consignes", "description de la demande"] },
+  { key: "status", header: "Statut", width: 14, help: "Clos (par défaut), À faire, En cours, Attente de pièces ou Annulé. Un bon non clos est créé ouvert, avec la date de début comme échéance.", list: ["Clos", "À faire", "En cours", "Attente de pièces", "Annulé"], aliases: ["etat", "statut du bt", "etat du bt"] },
 ];
 
 export const partColumns: ColumnDef[] = [
