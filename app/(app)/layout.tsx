@@ -19,7 +19,7 @@ const NAV: (Omit<NavEntry, "count"> & { module: Module | null })[] = [
   { label: "Équipements", href: "/equipements", icon: "factory", group: "Patrimoine", module: "equipment" },
   { label: "Plans préventifs", href: "/preventif", icon: "wrench", group: "Préventif", module: "preventive" },
   { label: "Relevés", href: "/releves", icon: "gauge", group: "Préventif", module: "meters" },
-  { label: "Articles", href: "/articles", icon: "package", group: "Stock et achats", module: "stock" },
+  { label: "Pièces", href: "/pieces", icon: "package", group: "Stock et achats", module: "stock" },
   { label: "Mouvements", href: "/mouvements", icon: "boxes", group: "Stock et achats", module: "stock" },
   { label: "Achats", href: "/achats", icon: "cart", group: "Stock et achats", module: "purchasing" },
   { label: "Indicateurs", href: "/indicateurs", icon: "chart", group: "Pilotage", module: "analytics" },
@@ -46,7 +46,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   }).map(({ module: _module, ...n }) => ({
     ...n,
-    count: n.href === "/demandes" && canValidate ? pending : n.href === "/articles" && stockAlerts ? stockAlerts : undefined,
+    count: n.href === "/demandes" && canValidate ? pending : n.href === "/pieces" && stockAlerts ? stockAlerts : undefined,
   }));
 
   return (

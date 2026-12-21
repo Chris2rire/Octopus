@@ -4,7 +4,7 @@ import * as React from "react";
 import { ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, ClipboardCheck, Undo2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { fmtQty } from "@/lib/format";
-import { movementAction } from "@/app/(app)/articles/actions";
+import { movementAction } from "@/app/(app)/pieces/actions";
 import { PartPicker, type PickerPart } from "./part-picker";
 import { Button } from "./ui/button";
 import { Alert } from "./ui/display";
@@ -22,6 +22,12 @@ const kindMeta: Record<MovementKindInput, { label: string; icon: React.ReactNode
   in: { label: "Entrée", icon: <ArrowDownToLine />, verb: "Entrée enregistrée" },
   transfer: { label: "Transfert", icon: <ArrowLeftRight />, verb: "Transfert enregistré" },
   adjustment: { label: "Correction", icon: <ClipboardCheck />, verb: "Stock corrigé" },
+};
+
+// Sur un bon de travail, on parle de consommation et de remise en stock.
+const woKindMeta: Partial<Record<MovementKindInput, { label: string; verb: string; submit: string }>> = {
+  out: { label: "Consommation", verb: "Pièce consommée", submit: "Enregistrer la consommation" },
+  return: { label: "Remise en stock", verb: "Pièce remise en stock", submit: "Remettre en stock" },
 };
 
 const submitLabel: Record<MovementKindInput, string> = {
@@ -107,7 +113,7 @@ export function MovementDialog({
       const q = `${fmtQty(r.newQuantity)} ${r.unit}`;
       toast({
         kind: r.belowMin ? "info" : "success",
-        title: `${kindMeta[kind].verb} : ${r.reference}`,
+        title: `${(fixedWorkOrder && woKindMeta[kind]?.verb) || kindMeta[kind].verb} : ${r.reference}`,
         description: r.belowMin ? `Stock ${r.storeCode} : ${q}, sous le seuil minimum. Pensez à réapprovisionner.` : `Stock ${r.storeCode} : ${q}.`,
       });
       onOpenChange(false);
@@ -123,12 +129,19 @@ export function MovementDialog({
       onOpenChange={onOpenChange}
       busy={busy}
       title={fixedWorkOrder ? `Pièces du bon ${fixedWorkOrder.number}` : "Mouvement de stock"}
+      description={
+        fixedWorkOrder
+          ? kind === "return"
+            ? "Pièce rapportée non utilisée : elle revient dans le stock du magasin choisi."
+            : "La quantité consommée est retirée du stock du magasin choisi."
+          : undefined
+      }
       size="md"
       footer={
         <>
           <Button type="button" variant="secondary" disabled={busy} onClick={() => onOpenChange(false)}>Annuler</Button>
           <Button type="submit" form="movement-form" aria-busy={busy || undefined} disabled={busy}>
-            {busy ? "Enregistrement…" : submitLabel[kind]}
+            {busy ? "Enregistrement…" : (fixedWorkOrder && woKindMeta[kind]?.submit) || submitLabel[kind]}
           </Button>
         </>
       }
@@ -153,14 +166,14 @@ export function MovementDialog({
                 )}
               >
                 {kindMeta[k].icon}
-                {kindMeta[k].label}
+                {(fixedWorkOrder && woKindMeta[k]?.label) || kindMeta[k].label}
               </button>
             ))}
           </div>
         )}
         {error && <Alert tone="danger" title="Mouvement non enregistré">{error}</Alert>}
 
-        <Field label="Article" required error={errors.partId}>
+        <Field label="Pièce" required error={errors.partId}>
           <PartPicker name="partId" items={parts} value={partId} onChange={(id) => { setPartId(id); setStoreId(""); }} />
         </Field>
 
@@ -216,7 +229,11 @@ export function MovementDialog({
             </Field>
           )}
           {(kind === "out" || kind === "return") && !fixedWorkOrder && woList && (
-            <Field label="Bon de travail" error={errors.workOrderId} help={kind === "return" ? "Bon sur lequel la pièce avait été sortie." : "Facultatif : sortie libre sinon."}>
+            <Field
+              label="Bon de travail"
+              error={errors.workOrderId}
+              help={kind === "return" ? "Bon sur lequel la pièce avait été consommée." : "Si la pièce est consommée sur un bon. Sinon : sortie libre."}
+            >
               <NativeSelect
                 value={woId}
                 onChange={(e) => setWoId(e.target.value)}

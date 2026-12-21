@@ -60,7 +60,7 @@ function Sidebar({ nav, collapsed, onToggle, onNavigate }: { nav: NavEntry[]; co
                       {!!it.count && !collapsed && (
                         <span className="rounded-pill bg-warning-strong px-1.5 text-xs font-semibold text-[var(--mm-sidebar-bg)] tabular">
                           {it.count}
-                          <span className="sr-only">{it.href === "/articles" ? " article(s) sous le seuil" : " à traiter"}</span>
+                          <span className="sr-only">{it.href === "/pieces" ? " pièce(s) sous le seuil" : " à traiter"}</span>
                         </span>
                       )}
                     </Link>

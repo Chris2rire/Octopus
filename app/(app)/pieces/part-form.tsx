@@ -36,7 +36,7 @@ export function PartForm({
   return (
     <form onSubmit={onSubmit} noValidate className="flex max-w-3xl flex-col gap-5">
       {state.error && <Alert tone="danger" title="Enregistrement impossible">{state.error}</Alert>}
-      <Card title="Article">
+      <Card title="Pièce">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Référence" required error={e.reference} help="Votre référence interne, ou celle du fabricant.">
             <Input name="reference" defaultValue={str("reference", initial.reference)} maxLength={60} autoComplete="off" className="font-mono" />
@@ -66,14 +66,14 @@ export function PartForm({
               />
               {e.isStocked && <p role="alert" className="mt-1 text-sm text-danger">{e.isStocked}</p>}
             </div>
-            {id && <Checkbox name="active" defaultChecked={bool("active")} label="Article actif" />}
+            {id && <Checkbox name="active" defaultChecked={bool("active")} label="Pièce active" />}
           </div>
         </div>
       </Card>
 
       {!id && stocked && (
         <Card title="Stock de départ">
-          <p className="-mt-1 mb-4 text-sm text-muted">Facultatif : vous pourrez aussi le faire plus tard depuis la fiche de l&apos;article.</p>
+          <p className="-mt-1 mb-4 text-sm text-muted">Facultatif : vous pourrez aussi le faire plus tard depuis la fiche de la pièce.</p>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Magasin" error={e.storeId}>
               <NativeSelect
@@ -104,10 +104,10 @@ export function PartForm({
 
       <div className="flex justify-end gap-2">
         <Button asChild variant="secondary">
-          <Link href={id ? `/articles/${id}` : "/articles"}>Annuler</Link>
+          <Link href={id ? `/pieces/${id}` : "/pieces"}>Annuler</Link>
         </Button>
         <Button type="submit" aria-busy={pending || undefined} disabled={pending}>
-          {pending ? "Enregistrement…" : id ? "Enregistrer" : "Créer l'article"}
+          {pending ? "Enregistrement…" : id ? "Enregistrer" : "Créer la pièce"}
         </Button>
       </div>
     </form>

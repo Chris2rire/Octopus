@@ -18,7 +18,7 @@ export default async function StoresPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <Breadcrumb items={[{ label: "Articles", href: "/articles" }, { label: "Magasins" }]} />
+      <Breadcrumb items={[{ label: "Pièces", href: "/pieces" }, { label: "Magasins" }]} />
       <PageHeader
         title="Magasins"
         description="Les lieux où sont rangées les pièces : magasin central, armoire d'atelier, réserve d'un site…"
@@ -37,7 +37,7 @@ export default async function StoresPage() {
                 <th scope="col" className="px-3 py-2 font-medium">Code</th>
                 <th scope="col" className="px-3 py-2 font-medium">Nom</th>
                 {multiSite && <th scope="col" className="px-3 py-2 font-medium">Site</th>}
-                <th scope="col" className="px-3 py-2 text-right font-medium">Articles en stock</th>
+                <th scope="col" className="px-3 py-2 text-right font-medium">Pièces en stock</th>
                 <th scope="col" className="px-3 py-2 text-right font-medium">Valeur</th>
                 <th scope="col" className="px-3 py-2 font-medium">Alertes</th>
                 {canEdit && <th scope="col" className="px-3 py-2"><span className="sr-only">Actions</span></th>}
@@ -48,7 +48,7 @@ export default async function StoresPage() {
                 <tr key={s.id} className="border-b border-border last:border-b-0">
                   <td className="px-3 py-2.5 font-mono text-sm">{s.code}</td>
                   <td className="px-3 py-2.5">
-                    <Link href={`/articles?magasin=${s.id}`} className="font-medium text-accent hover:underline">{s.name}</Link>
+                    <Link href={`/pieces?magasin=${s.id}`} className="font-medium text-accent hover:underline">{s.name}</Link>
                     {!s.active && <Badge tone="neutral" className="ml-2">Désactivé</Badge>}
                   </td>
                   {multiSite && <td className="px-3 py-2.5">{s.siteName}</td>}
@@ -56,7 +56,7 @@ export default async function StoresPage() {
                   <td className="px-3 py-2.5 text-right tabular">{fmtMoney(Math.round(s.valueCents))}</td>
                   <td className="px-3 py-2.5">
                     {s.alertCount > 0 ? (
-                      <Link href={`/articles?magasin=${s.id}&alerte=seuil`} className="hover:underline">
+                      <Link href={`/pieces?magasin=${s.id}&alerte=seuil`} className="hover:underline">
                         <Badge tone="warning" dot>{s.alertCount} sous le seuil</Badge>
                       </Link>
                     ) : (

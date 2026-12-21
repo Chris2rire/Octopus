@@ -1,4 +1,4 @@
-// Test de bout en bout du stock : magasins (S22), articles (S18, S19), mouvements (S20), pièces sur un BT (F06).
+// Test de bout en bout du stock : magasins (S22), pièces (S18, S19), mouvements (S20), pièces sur un BT (F06).
 // Données de démo requises (npm run db:seed). Usage : BASE_URL=http://localhost:3000 node tests/e2e/stock.mjs
 import { chromium } from "playwright";
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
@@ -23,7 +23,7 @@ const assert = (c, msg) => { if (!c) throw new Error("Échec : " + msg); };
 const toast = (p, t) => p.getByText(t).first().waitFor();
 const row = (p, text) => p.getByRole("row").filter({ hasText: text });
 async function choosePart(dlg, p, ref) {
-  const combo = dlg.getByRole("combobox", { name: /^Article/ });
+  const combo = dlg.getByRole("combobox", { name: /^Pièce/ });
   if (!(await combo.count())) await dlg.getByRole("button", { name: /cliquer pour changer/ }).click();
   await combo.fill(ref);
   await p.getByRole("option", { name: new RegExp(ref) }).first().click();
@@ -32,18 +32,19 @@ async function choosePart(dlg, p, ref) {
 // ---------- Magasinier ----------
 const c = await ctx(); const p = await c.newPage(); watch(p, "stock");
 await login(p, "lfaure");
-await go(p, BASE + "/articles");
+await go(p, BASE + "/articles"); // ancien lien : redirigé vers /pieces
+await p.waitForURL(/\/pieces$/);
 await row(p, "ROU-6205-2RS").waitFor();
-const navCount = async () => (await p.getByRole("link", { name: /^Articles \d+ article/ }).first().innerText()).replace(/\D/g, "");
-assert((await navCount()) === "2", "le menu Articles affiche 2 alertes");
+const navCount = async () => (await p.getByRole("link", { name: /^Pièces \d+ pièce/ }).first().innerText()).replace(/\D/g, "");
+assert((await navCount()) === "2", "le menu Pièces affiche 2 alertes");
 await p.getByRole("link", { name: "Sous le seuil", exact: true }).click();
 await p.waitForURL(/alerte=seuil/);
-await p.getByText("2 articles").waitFor();
+await p.getByText("2 pièces référencées").waitFor();
 await row(p, "CONT-LC1D18").getByText("Rupture").waitFor();
 await row(p, "COUR-SPZ-1250").getByText("Sous le seuil").waitFor();
-await go(p, BASE + "/articles");
+await go(p, BASE + "/pieces");
 await p.screenshot({ path: `${OUT}/S18.png`, fullPage: true });
-step("liste des articles, alertes de seuil et de rupture, compteur dans le menu");
+step("liste des pièces (ancien lien /articles redirigé), alertes de seuil et de rupture, compteur dans le menu");
 
 // Magasins
 await p.getByRole("link", { name: "Magasins", exact: true }).click();
@@ -62,11 +63,11 @@ await row(p, "RES").waitFor();
 await p.screenshot({ path: `${OUT}/S22.png`, fullPage: true });
 step("magasins : création, code en double refusé");
 
-// Nouvel article avec stock initial
-await go(p, BASE + "/articles/nouveau");
+// Nouvelle pièce avec stock initial
+await go(p, BASE + "/pieces/nouveau");
 await p.getByLabel(/^Référence/).fill("ROU-6205-2RS");
 await p.getByLabel(/^Désignation/).fill("Doublon");
-await p.getByRole("button", { name: "Créer l'article" }).click();
+await p.getByRole("button", { name: "Créer la pièce" }).click();
 await p.getByText("Cette référence existe déjà.").waitFor();
 await p.getByLabel(/^Référence/).fill("COUR-SPZ-1400");
 await p.getByLabel(/^Désignation/).fill("Courroie trapézoïdale SPZ 1400");
@@ -75,16 +76,16 @@ await p.getByLabel(/^Emplacement/).fill("B-03-02");
 await p.getByLabel(/^Quantité en stock/).fill("5");
 await p.getByLabel(/^Prix unitaire/).fill("21,50");
 await p.getByLabel(/^Seuil minimum/).fill("2");
-await p.getByRole("button", { name: "Créer l'article" }).click();
-await p.waitForURL(/\/articles\/[0-9a-f-]{36}$/);
+await p.getByRole("button", { name: "Créer la pièce" }).click();
+await p.waitForURL(/\/pieces\/[0-9a-f-]{36}$/);
 await p.getByText("21,50 €").first().waitFor();
 await row(p, "Magasin central").getByText("5 u").waitFor();
-step("création d'un article avec stock initial ; référence en double refusée");
+step("création d'une pièce avec stock initial ; référence en double refusée");
 
-// Entrée sur l'article en rupture : CMUP et fin d'alerte
-await go(p, BASE + "/articles?q=CONT-LC1D18");
+// Entrée sur la pièce en rupture : CMUP et fin d'alerte
+await go(p, BASE + "/pieces?q=CONT-LC1D18");
 await p.getByRole("link", { name: "CONT-LC1D18" }).click();
-await p.waitForURL(/\/articles\/[0-9a-f-]{36}$/);
+await p.waitForURL(/\/pieces\/[0-9a-f-]{36}$/);
 await p.getByRole("button", { name: "Mouvement" }).click();
 dlg = p.getByRole("dialog");
 await dlg.getByRole("radio", { name: /Entrée/ }).click();
@@ -157,33 +158,33 @@ await c.close();
   const panel = t.locator("section, div").filter({ has: t.getByRole("heading", { name: "Pièces", exact: true }) }).last();
   await panel.getByText("JOINT-SPI-40").waitFor();
   await panel.getByText("Pièces habituelles de cet équipement").waitFor();
-  await panel.getByRole("button", { name: "Sortir ROU-6205-2RS" }).click();
+  await panel.getByRole("button", { name: "Consommer ROU-6205-2RS" }).click();
   let d = t.getByRole("dialog");
   await d.getByLabel(/^Quantité/).fill("2");
-  await d.getByRole("button", { name: "Enregistrer la sortie" }).click();
-  await toast(t, "Sortie enregistrée : ROU-6205-2RS");
+  await d.getByRole("button", { name: "Enregistrer la consommation" }).click();
+  await toast(t, "Pièce consommée : ROU-6205-2RS");
   await t.getByText("Stock MAG : 10 u.").first().waitFor(); // pris dans le magasin le mieux fourni (MAG 12, ATL 2)
   await d.waitFor({ state: "detached" });
   await t.getByRole("row").filter({ hasText: "ROU-6205-2RS" }).getByText("2 u").waitFor();
   await t.getByText("25,20 €").waitFor(); // 2 joints à 4,20 + 2 roulements à 8,40
-  await panel.getByRole("button", { name: "Retour" }).click();
+  await panel.getByRole("button", { name: "Remettre en stock" }).click();
   d = t.getByRole("dialog");
   await choosePart(d, t, "ROU-6205-2RS");
   await d.getByLabel(/^Quantité/).fill("5");
-  await d.getByRole("button", { name: "Enregistrer le retour" }).click();
-  await d.getByText(/Seulement 2 u de cet article ont été sortis/).waitFor();
+  await d.getByRole("button", { name: "Remettre en stock" }).click();
+  await d.getByText(/Seulement 2 u de cette pièce ont été consommés/).waitFor();
   await d.getByLabel(/^Quantité/).fill("1");
-  await d.getByRole("button", { name: "Enregistrer le retour" }).click();
-  await toast(t, "Retour enregistré");
+  await d.getByRole("button", { name: "Remettre en stock" }).click();
+  await toast(t, "Pièce remise en stock");
   await t.getByText("Stock MAG : 11 u.").first().waitFor(); // retour dans le magasin de sortie
   await d.waitFor({ state: "detached" });
-  await t.getByText("2 sortis, 1 retourné").waitFor();
+  await t.getByText("Sorti du stock : 2 · remis en stock : 1").waitFor();
   await t.getByText("16,80 €").waitFor();
   await t.screenshot({ path: `${OUT}/S11-pieces.png`, fullPage: true });
-  step("BT : sortie d'une pièce habituelle, retour limité à ce qui a été sorti, coût des pièces à jour");
+  step("BT : consommation d'une pièce habituelle (déstockée), remise en stock limitée au consommé, coût des pièces à jour");
 
-  await go(t, BASE + "/articles");
-  assert((await t.getByRole("link", { name: "Nouvel article" }).count()) === 0, "pas de création d'article pour un technicien");
+  await go(t, BASE + "/pieces");
+  assert((await t.getByRole("link", { name: "Nouvelle pièce" }).count()) === 0, "pas de création de pièce pour un technicien");
   await t.getByRole("button", { name: "Mouvement" }).click();
   d = t.getByRole("dialog");
   const kinds = await d.getByRole("radio").allInnerTexts();
@@ -206,22 +207,22 @@ await c.close();
 
   const c4 = await ctx(390, 844); const m = await c4.newPage(); watch(m, "390");
   await login(m, "lfaure");
-  for (const url of ["/articles", "/mouvements", "/parametres/magasins"]) {
+  for (const url of ["/pieces", "/mouvements", "/parametres/magasins"]) {
     await go(m, BASE + url);
     const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert(over <= 1, `${url} : pas de débordement horizontal (${over}px)`);
   }
-  await go(m, BASE + "/articles");
+  await go(m, BASE + "/pieces");
   await m.getByRole("link", { name: /ROU-6205-2RS/ }).last().click();
-  await m.waitForURL(/\/articles\/[0-9a-f-]{36}$/);
+  await m.waitForURL(/\/pieces\/[0-9a-f-]{36}$/);
   const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  assert(over <= 1, `fiche article : pas de débordement horizontal (${over}px)`);
+  assert(over <= 1, `fiche pièce : pas de débordement horizontal (${over}px)`);
   await m.screenshot({ path: `${OUT}/S19-390.png`, fullPage: true });
   step("390 px : liste, fiche, mouvements et magasins sans débordement");
   await c4.close();
 
   const c5 = await ctx(); const d = await c5.newPage(); watch(d, "demandeur");
-  await login(d, "pdurand"); await d.goto(BASE + "/articles");
+  await login(d, "pdurand"); await d.goto(BASE + "/pieces");
   await d.waitForURL(/acces-refuse/);
   step("droits : le demandeur n'a pas accès au stock");
   await c5.close();

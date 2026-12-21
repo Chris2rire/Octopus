@@ -19,10 +19,10 @@ const flatten = (issues: { path: PropertyKey[]; message: string }[]) => {
 };
 const opt = (v?: string) => (v?.trim() ? parseDecimal(v) : undefined);
 const refresh = (partId?: string, woId?: string) => {
-  revalidatePath("/articles");
+  revalidatePath("/pieces");
   revalidatePath("/mouvements");
   revalidatePath("/");
-  if (partId) revalidatePath(`/articles/${partId}`);
+  if (partId) revalidatePath(`/pieces/${partId}`);
   if (woId) revalidatePath(`/bons/${woId}`);
 };
 
@@ -88,7 +88,7 @@ export async function savePartAction(id: string | null, _: FormState, form: Form
   const r = await savePart(user, id, parsed.data);
   if ("error" in r) return r.field ? { errors: { [r.field]: r.error }, values: v } : { error: r.error, values: v };
   refresh(r.id);
-  redirect(`/articles/${r.id}`);
+  redirect(`/pieces/${r.id}`);
 }
 
 export async function stockSettingsAction(partId: string, input: Record<string, string>): Promise<FormState> {

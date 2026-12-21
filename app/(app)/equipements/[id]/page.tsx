@@ -152,13 +152,13 @@ export default async function EquipmentDetailPage({ params, searchParams }: { pa
               disabled: !canSeeParts,
               content: parts.length === 0 ? (
                 <p className="py-4 text-base text-muted">
-                  Aucune pièce associée. Associez des pièces depuis la fiche d&apos;un article (section « Équipements qui utilisent cette pièce »).
+                  Aucune pièce associée. Associez des pièces depuis la fiche d&apos;une pièce (section « Équipements qui utilisent cette pièce »).
                 </p>
               ) : (
                 <ul className="divide-y divide-border">
                   {parts.map((p) => (
                     <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                      <Link href={`/articles/${p.id}`} className="min-w-0 hover:underline">
+                      <Link href={`/pieces/${p.id}`} className="min-w-0 hover:underline">
                         <span className="font-mono text-sm">{p.reference}</span> {p.name}
                       </Link>
                       <span className="text-sm text-muted tabular">

@@ -9,7 +9,7 @@ import { FilterLink } from "@/components/filter-link";
 import { MovementButton, type MovementKindInput } from "@/components/movement-dialog";
 import { fmtMoney, fmtQty } from "@/lib/format";
 
-export const metadata = { title: "Articles — Octopus" };
+export const metadata = { title: "Pièces — Octopus" };
 
 function Level({ p }: { p: PartRow }) {
   if (!p.active) return <Badge tone="neutral">Désactivé</Badge>;
@@ -44,7 +44,7 @@ export default async function PartsPage({
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        title="Articles"
+        title="Pièces"
         description="Pièces détachées et consommables : stock par magasin, seuils et alertes."
         actions={
           <>
@@ -64,7 +64,7 @@ export default async function PartsPage({
             )}
             {canUpdate && (
               <Button asChild>
-                <Link href="/articles/nouveau"><Plus /> Nouvel article</Link>
+                <Link href="/pieces/nouveau"><Plus /> Nouvelle pièce</Link>
               </Button>
             )}
           </>
@@ -73,7 +73,7 @@ export default async function PartsPage({
 
       <div className="flex flex-wrap items-center gap-2">
         <form className="relative w-full max-w-sm" role="search">
-          <label className="sr-only" htmlFor="part-q">Rechercher un article</label>
+          <label className="sr-only" htmlFor="part-q">Rechercher une pièce</label>
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
           <input
             id="part-q"
@@ -96,25 +96,25 @@ export default async function PartsPage({
 
       {stores.length === 0 ? (
         <EmptyState icon={<Warehouse />} title="Aucun magasin">
-          Commencez par créer un magasin (bouton Magasins), puis ajoutez vos articles.
+          Commencez par créer un magasin (bouton Magasins), puis ajoutez vos pièces.
         </EmptyState>
       ) : rows.length === 0 ? (
         <EmptyState
           icon={<Package />}
-          title={filtered ? "Aucun article ne correspond" : "Aucun article"}
-          action={filtered ? <Button asChild variant="secondary"><Link href="/articles">Effacer les filtres</Link></Button> : undefined}
+          title={filtered ? "Aucune pièce ne correspond" : "Aucune pièce"}
+          action={filtered ? <Button asChild variant="secondary"><Link href="/pieces">Effacer les filtres</Link></Button> : undefined}
         >
           {filtered ? "Modifiez la recherche ou retirez un filtre." : "Ajoutez vos pièces détachées pour suivre leur stock et les sortir sur les bons de travail."}
         </EmptyState>
       ) : (
         <>
           <p className="text-sm text-muted" aria-live="polite">
-            {rows.length} article{rows.length > 1 ? "s" : ""}{store ? ` dans ${store.name}` : ""}
-            {rows.length >= 1000 && " (affichage limité aux 1 000 premiers : affinez la recherche)"}
+            {rows.length} pièce{rows.length > 1 ? "s" : ""} référencée{rows.length > 1 ? "s" : ""}{store ? ` dans ${store.name}` : ""}
+            {rows.length >= 1000 && " (affichage limité aux 1 000 premières : affinez la recherche)"}
           </p>
           <div className="relative overflow-x-auto rounded-lg border border-border bg-bg max-md:hidden">
             <table className="w-full border-collapse text-base">
-              <caption className="sr-only">Liste des articles</caption>
+              <caption className="sr-only">Liste des pièces</caption>
               <thead className="bg-surface text-left text-sm text-muted">
                 <tr className="border-b border-border">
                   <th scope="col" className="px-3 py-2 font-medium">Référence</th>
@@ -129,7 +129,7 @@ export default async function PartsPage({
                 {rows.map((p) => (
                   <tr key={p.id} className="border-b border-border last:border-b-0 hover:bg-surface">
                     <td className="px-3 py-2.5 font-mono text-sm">
-                      <Link href={`/articles/${p.id}`} className="text-accent hover:underline">{p.reference}</Link>
+                      <Link href={`/pieces/${p.id}`} className="text-accent hover:underline">{p.reference}</Link>
                     </td>
                     <td className="px-3 py-2.5">
                       {p.name}
@@ -150,7 +150,7 @@ export default async function PartsPage({
             {rows.map((p) => (
               <li key={p.id} className="rounded-lg border border-border bg-bg p-3">
                 <div className="flex items-start justify-between gap-2">
-                  <Link href={`/articles/${p.id}`} className="min-w-0 font-medium text-accent hover:underline">
+                  <Link href={`/pieces/${p.id}`} className="min-w-0 font-medium text-accent hover:underline">
                     <span className="block font-mono text-sm">{p.reference}</span>
                     <span className="block text-text">{p.name}</span>
                   </Link>

@@ -11,7 +11,7 @@ import { MovementButton, type MovementKindInput } from "@/components/movement-di
 import { fmtMoney, fmtQty } from "@/lib/format";
 import { EquipmentLinks, MovementsTable, StockTable } from "./part-panels";
 
-export const metadata = { title: "Article — Octopus" };
+export const metadata = { title: "Pièce — Octopus" };
 
 export default async function PartPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requirePermission("stock", "read");
@@ -33,7 +33,7 @@ export default async function PartPage({ params }: { params: Promise<{ id: strin
 
   return (
     <div className="flex flex-col gap-5">
-      <Breadcrumb items={[{ label: "Articles", href: "/articles" }, { label: p.reference }]} />
+      <Breadcrumb items={[{ label: "Pièces", href: "/pieces" }, { label: p.reference }]} />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="font-mono text-sm text-muted">{p.reference}</p>
@@ -56,7 +56,7 @@ export default async function PartPage({ params }: { params: Promise<{ id: strin
           )}
           {canUpdate && (
             <Button asChild variant="secondary">
-              <Link href={`/articles/${p.id}/modifier`}><Pencil /> Modifier</Link>
+              <Link href={`/pieces/${p.id}/modifier`}><Pencil /> Modifier</Link>
             </Button>
           )}
         </div>

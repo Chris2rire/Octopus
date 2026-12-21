@@ -4,7 +4,7 @@ import { getPart } from "@/lib/data/stock";
 import { Breadcrumb, PageHeader } from "@/components/ui/display";
 import { PartForm } from "../../part-form";
 
-export const metadata = { title: "Modifier l'article — Octopus" };
+export const metadata = { title: "Modifier la pièce — Octopus" };
 
 export default async function EditPartPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requirePermission("stock", "update");
@@ -13,7 +13,7 @@ export default async function EditPartPage({ params }: { params: Promise<{ id: s
   if (!p) notFound();
   return (
     <div className="flex flex-col gap-5">
-      <Breadcrumb items={[{ label: "Articles", href: "/articles" }, { label: p.reference, href: `/articles/${p.id}` }, { label: "Modifier" }]} />
+      <Breadcrumb items={[{ label: "Pièces", href: "/pieces" }, { label: p.reference, href: `/pieces/${p.id}` }, { label: "Modifier" }]} />
       <PageHeader title={`Modifier ${p.reference}`} />
       <PartForm
         id={p.id}

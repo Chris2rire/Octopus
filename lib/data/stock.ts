@@ -60,7 +60,7 @@ export async function saveStore(user: CurrentUser, id: string | null, input: z.i
   }
   if (!input.active) {
     const [left] = await sql<{ n: number }[]>`select count(*)::int as n from part_stock where store_id = ${id} and quantity > 0`;
-    if (left.n > 0) return { error: `Ce magasin contient encore ${left.n} article(s) en stock : transférez-les avant de le désactiver.`, field: "active" };
+    if (left.n > 0) return { error: `Ce magasin contient encore ${left.n} pièce(s) en stock : transférez-les avant de le désactiver.`, field: "active" };
   }
   await sql`update stores set site_id = ${input.siteId}, code = ${code}, name = ${input.name}, active = ${input.active}, updated_at = now() where id = ${id}`;
   return { id };
@@ -208,14 +208,14 @@ export async function savePart(user: CurrentUser, id: string | null, input: z.in
   if (dupRef) return { error: "Cette référence existe déjà.", field: "reference" };
   if (input.barcode) {
     const [dupBc] = await sql`select reference from parts where barcode = ${input.barcode} and id is distinct from ${id}::uuid`;
-    if (dupBc) return { error: `Ce code-barres est déjà utilisé par l'article ${dupBc.reference}.`, field: "barcode" };
+    if (dupBc) return { error: `Ce code-barres est déjà utilisé par la pièce ${dupBc.reference}.`, field: "barcode" };
   }
   if (id) {
     const [cur] = await sql<{ id: string }[]>`select id from parts where id = ${id}`;
-    if (!cur) return { error: "Article introuvable." };
+    if (!cur) return { error: "Pièce introuvable." };
     if (!input.isStocked) {
       const [left] = await sql<{ n: number }[]>`select coalesce(sum(quantity), 0)::float8 as n from part_stock where part_id = ${id}`;
-      if (left.n > 0) return { error: "Cet article a encore du stock : sortez-le ou corrigez le stock avant de le passer en « non stocké ».", field: "isStocked" };
+      if (left.n > 0) return { error: "Cette pièce a encore du stock : sortez-la ou corrigez le stock avant de la passer en « non stockée ».", field: "isStocked" };
     }
     await sql`
       update parts set reference = ${input.reference}, name = ${input.name}, unit = ${input.unit}, barcode = ${input.barcode},
@@ -255,7 +255,7 @@ export const stockSettingsSchema = z.object({
 export async function saveStockSettings(user: CurrentUser, partId: string, input: z.infer<typeof stockSettingsSchema>) {
   if (!(await storeVisible(user, input.storeId))) return { error: "Magasin introuvable." };
   const [p] = await sql`select is_stocked from parts where id = ${partId}`;
-  if (!p) return { error: "Article introuvable." };
+  if (!p) return { error: "Pièce introuvable." };
   await sql`
     insert into part_stock (part_id, store_id, bin, min_quantity, reorder_quantity)
     values (${partId}, ${input.storeId}, ${input.bin}, ${input.minQuantity}, ${input.reorderQuantity})
@@ -295,11 +295,11 @@ export async function equipmentParts(user: CurrentUser, equipmentId: string) {
 /* ---------------- Mouvements ---------------- */
 
 export const movementSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("in"), partId: z.string().uuid("Choisissez un article."), storeId: z.string().uuid("Choisissez un magasin."), quantity: qty, unitCostCents: money.optional(), comment: z.string().trim().max(300).optional() }),
-  z.object({ kind: z.literal("out"), partId: z.string().uuid("Choisissez un article."), storeId: z.string().uuid("Choisissez un magasin."), quantity: qty, workOrderId: z.string().uuid().optional(), comment: z.string().trim().max(300).optional() }),
-  z.object({ kind: z.literal("return"), partId: z.string().uuid("Choisissez un article."), storeId: z.string().uuid("Choisissez un magasin."), quantity: qty, workOrderId: z.string().uuid().optional(), comment: z.string().trim().max(300).optional() }),
-  z.object({ kind: z.literal("transfer"), partId: z.string().uuid("Choisissez un article."), storeId: z.string().uuid("Choisissez le magasin de départ."), toStoreId: z.string().uuid("Choisissez le magasin d'arrivée."), quantity: qty, comment: z.string().trim().max(300).optional() }),
-  z.object({ kind: z.literal("adjustment"), partId: z.string().uuid("Choisissez un article."), storeId: z.string().uuid("Choisissez un magasin."), countedQuantity: qty, comment: z.string().trim().min(3, "Indiquez la raison de la correction.").max(300) }),
+  z.object({ kind: z.literal("in"), partId: z.string().uuid("Choisissez une pièce."), storeId: z.string().uuid("Choisissez un magasin."), quantity: qty, unitCostCents: money.optional(), comment: z.string().trim().max(300).optional() }),
+  z.object({ kind: z.literal("out"), partId: z.string().uuid("Choisissez une pièce."), storeId: z.string().uuid("Choisissez un magasin."), quantity: qty, workOrderId: z.string().uuid().optional(), comment: z.string().trim().max(300).optional() }),
+  z.object({ kind: z.literal("return"), partId: z.string().uuid("Choisissez une pièce."), storeId: z.string().uuid("Choisissez un magasin."), quantity: qty, workOrderId: z.string().uuid().optional(), comment: z.string().trim().max(300).optional() }),
+  z.object({ kind: z.literal("transfer"), partId: z.string().uuid("Choisissez une pièce."), storeId: z.string().uuid("Choisissez le magasin de départ."), toStoreId: z.string().uuid("Choisissez le magasin d'arrivée."), quantity: qty, comment: z.string().trim().max(300).optional() }),
+  z.object({ kind: z.literal("adjustment"), partId: z.string().uuid("Choisissez une pièce."), storeId: z.string().uuid("Choisissez un magasin."), countedQuantity: qty, comment: z.string().trim().min(3, "Indiquez la raison de la correction.").max(300) }),
 ]);
 export type MovementInput = z.infer<typeof movementSchema>;
 export type MovementResult =
@@ -318,9 +318,9 @@ export async function recordMovement(user: CurrentUser, input: MovementInput): P
   return sql.begin(async (tx) => {
     const [part] = await tx<{ reference: string; unit: string; avgCostCents: number; isStocked: boolean; active: boolean }[]>`
       select reference, unit, avg_cost_cents::float8 as avg_cost_cents, is_stocked, active from parts where id = ${input.partId} for update`;
-    if (!part) return { error: "Article introuvable.", field: "partId" };
-    if (!part.active) return { error: "Cet article est désactivé.", field: "partId" };
-    if (!part.isStocked) return { error: "Cet article n'est pas géré en stock : aucun mouvement n'est possible.", field: "partId" };
+    if (!part) return { error: "Pièce introuvable.", field: "partId" };
+    if (!part.active) return { error: "Cette pièce est désactivée.", field: "partId" };
+    if (!part.isStocked) return { error: "Cette pièce n'est pas gérée en stock : aucun mouvement n'est possible.", field: "partId" };
 
     const storeOf = async (storeId: string) => {
       const [s] = await tx<{ id: string; siteId: string; code: string; active: boolean }[]>`
@@ -400,7 +400,7 @@ export async function recordMovement(user: CurrentUser, input: MovementInput): P
                    coalesce(sum(case when kind = 'out' then -quantity * unit_cost_cents end) / nullif(sum(case when kind = 'out' then -quantity end), 0), 0)::float8 as cost
             from stock_movements where work_order_id = ${wo.id} and part_id = ${input.partId}`;
           if (taken.net < input.quantity) {
-            return { error: `Seulement ${fmt(Math.max(taken.net, 0))} ${part.unit} de cet article ont été sortis sur le bon ${wo.number} : vous ne pouvez pas en retourner davantage.`, field: "quantity" };
+            return { error: `Seulement ${fmt(Math.max(taken.net, 0))} ${part.unit} de cette pièce ont été consommés sur le bon ${wo.number} : vous ne pouvez pas en retourner davantage.`, field: "quantity" };
           }
           cost = taken.cost;
         }

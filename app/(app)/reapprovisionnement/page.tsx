@@ -5,5 +5,5 @@ export const metadata = { title: "Réapprovisionnement — Octopus" };
 
 export default async function Page() {
   await requirePermission("stock", "read");
-  return <StubPage id="S23" title="Réapprovisionnement" description="Articles sous le seuil et propositions de demandes d'achat." />;
+  return <StubPage id="S23" title="Réapprovisionnement" description="Pièces sous le seuil et propositions de demandes d'achat." />;
 }

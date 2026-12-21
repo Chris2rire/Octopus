@@ -57,23 +57,23 @@ export function WorkOrderPartsPanel({
         editable && (
           <div className="flex gap-2">
             {lines.some((l) => l.out - l.returned > 0) && (
-              <Button variant="secondary" size="sm" onClick={() => open("return")}><Undo2 /> Retour</Button>
+              <Button variant="secondary" size="sm" onClick={() => open("return")}><Undo2 /> Remettre en stock</Button>
             )}
-            <Button size="sm" onClick={() => open("out")}><ArrowUpFromLine /> Sortir une pièce</Button>
+            <Button size="sm" onClick={() => open("out")}><ArrowUpFromLine /> Consommer une pièce</Button>
           </div>
         )
       }
     >
       {lines.length === 0 ? (
-        <p className="text-base text-muted">{locked ? "Aucune pièce utilisée." : "Aucune pièce sortie pour ce bon de travail."}</p>
+        <p className="text-base text-muted">{locked ? "Aucune pièce consommée." : "Aucune pièce consommée sur ce bon de travail. Chaque pièce consommée est retirée du stock."}</p>
       ) : (
         <div className="relative -mx-1 overflow-x-auto">
           <table className="w-full min-w-[480px] border-collapse text-base">
-            <caption className="sr-only">Pièces utilisées</caption>
+            <caption className="sr-only">Pièces consommées</caption>
             <thead className="text-left text-sm text-muted">
               <tr className="border-b border-border">
-                <th scope="col" className="px-2 py-2 font-medium">Article</th>
-                <th scope="col" className="px-2 py-2 text-right font-medium">Utilisé</th>
+                <th scope="col" className="px-2 py-2 font-medium">Pièce</th>
+                <th scope="col" className="px-2 py-2 text-right font-medium">Consommé</th>
                 <th scope="col" className="px-2 py-2 text-right font-medium">Coût</th>
               </tr>
             </thead>
@@ -81,12 +81,12 @@ export function WorkOrderPartsPanel({
               {lines.map((l) => (
                 <tr key={l.partId} className="border-b border-border">
                   <td className="px-2 py-2">
-                    <Link href={`/articles/${l.partId}`} className="hover:underline">
+                    <Link href={`/pieces/${l.partId}`} className="hover:underline">
                       <span className="font-mono text-sm">{l.reference}</span> {l.name}
                     </Link>
                     {l.returned > 0 && (
                       <span className="block text-xs text-muted">
-                        {fmtQty(l.out)} sorti{l.out > 1 ? "s" : ""}, {fmtQty(l.returned)} retourné{l.returned > 1 ? "s" : ""}
+                        Sorti du stock : {fmtQty(l.out)} · remis en stock : {fmtQty(l.returned)}
                       </span>
                     )}
                   </td>
@@ -118,8 +118,8 @@ export function WorkOrderPartsPanel({
                   </span>
                 </span>
                 {s.stock > 0 && (
-                  <Button variant="ghost" size="sm" onClick={() => open("out", s.id)} aria-label={`Sortir ${s.reference}`}>
-                    Sortir
+                  <Button variant="ghost" size="sm" onClick={() => open("out", s.id)} aria-label={`Consommer ${s.reference}`}>
+                    Consommer
                   </Button>
                 )}
               </li>

@@ -7,37 +7,38 @@ import { Button } from "@/components/ui/button";
 import { Card, EmptyState, PageHeader } from "@/components/ui/display";
 import { FilterLink } from "@/components/filter-link";
 import { MovementButton, type MovementKindInput } from "@/components/movement-dialog";
-import { MovementList } from "../articles/[id]/part-panels";
+import { MovementList } from "../pieces/[id]/part-panels";
 
 export const metadata = { title: "Mouvements de stock — Octopus" };
 
 export default async function MovementsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string; magasin?: string; article?: string; q?: string; du?: string; au?: string }>;
+  searchParams: Promise<{ type?: string; magasin?: string; piece?: string; article?: string; q?: string; du?: string; au?: string }>;
 }) {
   const user = await requirePermission("stock", "read");
   const sp = await searchParams;
   const canUpdate = can(user, "stock", "update");
   const canMove = can(user, "stock", "create") || canUpdate;
   const kinds: MovementKindInput[] = canUpdate ? ["out", "return", "in", "transfer", "adjustment"] : ["out", "return"];
-  const article = sp.article && /^[0-9a-f-]{36}$/.test(sp.article) ? sp.article : undefined;
+  const pieceParam = sp.piece ?? sp.article; // « article » : anciens liens
+  const piece = pieceParam && /^[0-9a-f-]{36}$/.test(pieceParam) ? pieceParam : undefined;
   const [rows, stores, part] = await Promise.all([
-    listMovements(user, { kind: sp.type, store: sp.magasin, part: article, q: sp.q, from: sp.du, to: sp.au }),
+    listMovements(user, { kind: sp.type, store: sp.magasin, part: piece, q: sp.q, from: sp.du, to: sp.au }),
     listStores(user, { all: true }),
-    article ? sql<{ reference: string; name: string }[]>`select reference, name from parts where id = ${article}` : Promise.resolve([]),
+    piece ? sql<{ reference: string; name: string }[]>`select reference, name from parts where id = ${piece}` : Promise.resolve([]),
   ]);
   const [pickerParts, dialogStores, wos] = canMove
     ? await Promise.all([partsForPicker(user), storesFor(user), openWorkOrdersFor(user)])
     : [[], [], []];
-  const keep = { type: sp.type, magasin: sp.magasin, article, q: sp.q, du: sp.du, au: sp.au };
+  const keep = { type: sp.type, magasin: sp.magasin, piece, q: sp.q, du: sp.du, au: sp.au };
   const filtered = Object.values(keep).some(Boolean);
 
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
         title="Mouvements de stock"
-        description="Le journal de toutes les entrées, sorties, retours, transferts et corrections."
+        description="Le journal de toutes les entrées, consommations sur les bons, sorties, retours, transferts et corrections."
         actions={
           canMove && dialogStores.length > 0 && (
             <MovementButton label="Nouveau mouvement" icon={<ArrowLeftRight />} kinds={kinds} parts={pickerParts} stores={dialogStores} workOrders={wos} />
@@ -47,7 +48,7 @@ export default async function MovementsPage({
 
       <form className="flex flex-wrap items-end gap-2" role="search" aria-label="Filtrer les mouvements">
         <div className="flex flex-col gap-1">
-          <label htmlFor="mv-q" className="text-sm font-medium">Article ou n° de bon</label>
+          <label htmlFor="mv-q" className="text-sm font-medium">Pièce ou n° de bon</label>
           <input id="mv-q" name="q" defaultValue={sp.q} className="h-9 w-56 rounded-md border border-border-input bg-bg px-3 text-base max-lg:h-11" />
         </div>
         <div className="flex flex-col gap-1">
@@ -64,14 +65,14 @@ export default async function MovementsPage({
       </form>
       <div className="flex flex-wrap gap-2">
         {[
-          ["sortie", "Sorties"], ["retour", "Retours"], ["entree", "Entrées"], ["transfert", "Transferts"], ["correction", "Corrections"],
+          ["sortie", "Sorties et consommations"], ["retour", "Retours"], ["entree", "Entrées"], ["transfert", "Transferts"], ["correction", "Corrections"],
         ].map(([v, l]) => (
           <FilterLink key={v} param="type" value={v} label={l} current={sp.type} extra={{ ...keep, type: undefined }} />
         ))}
         {stores.length > 1 && stores.map((s) => (
           <FilterLink key={s.id} param="magasin" value={s.id} label={s.code} current={sp.magasin} extra={{ ...keep, magasin: undefined }} />
         ))}
-        {part[0] && <FilterLink param="article" value={article!} label={`Article ${part[0].reference}`} current={article} extra={{ ...keep, article: undefined }} />}
+        {part[0] && <FilterLink param="piece" value={piece!} label={`Pièce ${part[0].reference}`} current={piece} extra={{ ...keep, piece: undefined }} />}
       </div>
 
       {rows.length === 0 ? (

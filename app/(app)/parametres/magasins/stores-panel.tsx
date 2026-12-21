@@ -8,7 +8,7 @@ import { Alert } from "@/components/ui/display";
 import { Field, Input, NativeSelect } from "@/components/ui/field";
 import { Dialog } from "@/components/ui/overlays";
 import { useToast } from "@/components/ui/toast";
-import { saveStoreAction } from "../../articles/actions";
+import { saveStoreAction } from "../../pieces/actions";
 
 type StoreValues = { id: string; siteId: string; code: string; name: string; active: boolean };
 

@@ -70,7 +70,7 @@ export function PartPicker({
             <span className="font-mono text-sm">{selected.reference}</span> <span>{selected.name}</span>
             <span className="sr-only"> (cliquer pour changer)</span>
           </button>
-          <button type="button" aria-label="Retirer l'article" onClick={() => onChange("")} className="rounded-sm p-0.5 text-muted hover:bg-surface-sunken">
+          <button type="button" aria-label="Retirer la pièce" onClick={() => onChange("")} className="rounded-sm p-0.5 text-muted hover:bg-surface-sunken">
             <X className="size-4" />
           </button>
         </div>
@@ -121,10 +121,10 @@ export function PartPicker({
         <ul
           id={listId}
           role="listbox"
-          aria-label="Articles"
+          aria-label="Pièces"
           className="absolute z-[var(--mm-z-dropdown)] mt-1 max-h-72 w-full overflow-y-auto rounded-md border border-border bg-bg p-1 shadow-pop"
         >
-          {results.length === 0 && <li className="px-2 py-2 text-base text-muted">Aucun article pour « {query} »</li>}
+          {results.length === 0 && <li className="px-2 py-2 text-base text-muted">Aucune pièce pour « {query} »</li>}
           {results.map((i, idx) => {
             const q = qtyIn(i);
             return (

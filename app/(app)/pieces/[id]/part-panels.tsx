@@ -23,11 +23,11 @@ export function StockTable({ partId, unit, lines, canUpdate }: { partId: string;
   return (
     <Card title="Stock par magasin">
       {lines.length === 0 ? (
-        <p className="text-base text-muted">Aucun magasin actif. Créez-en un dans Articles › Magasins.</p>
+        <p className="text-base text-muted">Aucun magasin actif. Créez-en un dans Pièces › Magasins.</p>
       ) : (
         <div className="relative -mx-1 overflow-x-auto">
           <table className="w-full min-w-[560px] border-collapse text-base">
-            <caption className="sr-only">Stock de l&apos;article dans chaque magasin</caption>
+            <caption className="sr-only">Stock de la pièce dans chaque magasin</caption>
             <thead className="text-left text-sm text-muted">
               <tr className="border-b border-border">
                 <th scope="col" className="px-2 py-2 font-medium">Magasin</th>
@@ -202,7 +202,7 @@ export function MovementsTable({ movements, partId, showPart = false }: { moveme
   return (
     <Card
       title="Derniers mouvements"
-      actions={partId ? <Link href={`/mouvements?article=${partId}`} className="text-sm font-medium text-accent hover:underline">Tout voir</Link> : undefined}
+      actions={partId ? <Link href={`/mouvements?piece=${partId}`} className="text-sm font-medium text-accent hover:underline">Tout voir</Link> : undefined}
     >
       <MovementList movements={movements} showPart={showPart} />
     </Card>
@@ -223,7 +223,7 @@ export function MovementList({ movements, showPart }: { movements: Movement[]; s
           <tr className="border-b border-border">
             <th scope="col" className="px-2 py-2 font-medium">Date</th>
             <th scope="col" className="px-2 py-2 font-medium">Type</th>
-            {showPart && <th scope="col" className="px-2 py-2 font-medium">Article</th>}
+            {showPart && <th scope="col" className="px-2 py-2 font-medium">Pièce</th>}
             <th scope="col" className="px-2 py-2 font-medium">Magasin</th>
             <th scope="col" className="px-2 py-2 text-right font-medium">Quantité</th>
             <th scope="col" className="px-2 py-2 text-right font-medium">Coût unitaire</th>
@@ -235,10 +235,10 @@ export function MovementList({ movements, showPart }: { movements: Movement[]; s
           {movements.map((m) => (
             <tr key={m.id} className="border-b border-border last:border-b-0">
               <td className="whitespace-nowrap px-2 py-2 text-sm tabular">{fmtDateTime(m.movedAt)}</td>
-              <td className="px-2 py-2"><Badge tone={kindTone[m.kind]}>{movementKindLabel[m.kind]}</Badge></td>
+              <td className="px-2 py-2"><Badge tone={kindTone[m.kind]}>{m.kind === "out" && m.workOrderId ? "Consommation" : m.kind === "return" && m.workOrderId ? "Remise en stock" : movementKindLabel[m.kind]}</Badge></td>
               {showPart && (
                 <td className="px-2 py-2">
-                  <Link href={`/articles/${m.partId}`} className="hover:underline">
+                  <Link href={`/pieces/${m.partId}`} className="hover:underline">
                     <span className="font-mono text-sm">{m.partReference}</span> <span className="text-sm">{m.partName}</span>
                   </Link>
                 </td>
