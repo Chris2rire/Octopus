@@ -15,16 +15,23 @@ const examples: Record<ImportKind, Record<string, string | number | Date>[]> = {
     { ref: "OT-2024-0201", equipment: "CMP-001", type: "Préventif", title: "Vidange et remplacement des filtres", start: new Date(Date.UTC(2024, 2, 4)), technician: "Julie Roux", hours: 1.5, partsCost: 140, report: "RAS." },
     { ref: "OT-2024-0230", equipment: "PMP-012", type: "Réglementaire", title: "Contrôle électrique annuel", start: new Date(Date.UTC(2024, 3, 2)), end: new Date(Date.UTC(2024, 3, 2)), subcontractCost: 320, report: "Rapport du bureau de contrôle sans réserve." },
   ],
+  pieces: [
+    { reference: "ROU-6205-2RS", name: "Roulement à billes 6205-2RS", family: "Roulements", unit: "u", stocked: "X", store: "MAG", bin: "A-01-02", quantity: 12, min: 4, reorder: 10, cost: 8.4 },
+    { reference: "COUR-SPZ-1250", name: "Courroie trapézoïdale SPZ 1250", family: "Transmission", unit: "u", stocked: "X", critical: "X", store: "MAG", bin: "B-03-01", quantity: 1, min: 2, reorder: 4, cost: 18.9 },
+    { reference: "HUILE-ISO46", name: "Huile hydraulique ISO VG 46", family: "Lubrifiants", unit: "L", stocked: "X", store: "MAG", bin: "Local huiles", quantity: 60, min: 20, reorder: 60, cost: 5.2 },
+  ],
 };
 
 const dateKeys = new Set(["commissioned", "start", "end"]);
-const moneyKeys = new Set(["value", "laborCost", "partsCost", "subcontractCost"]);
+const moneyKeys = new Set(["value", "laborCost", "partsCost", "subcontractCost", "cost"]);
 
 export async function GET(req: Request) {
   const user = await getUser();
   if (!user) return new Response("Connexion requise", { status: 401 });
-  const kind = (new URL(req.url).searchParams.get("type") === "historique" ? "historique" : "equipements") as ImportKind;
-  if (!can(user, kind === "equipements" ? "equipment" : "work_orders", "create")) return new Response("Accès réservé", { status: 403 });
+  const t = new URL(req.url).searchParams.get("type");
+  const kind: ImportKind = t === "historique" ? "historique" : t === "pieces" ? "pieces" : "equipements";
+  const allowed = kind === "pieces" ? can(user, "stock", "update") : can(user, kind === "equipements" ? "equipment" : "work_orders", "create");
+  if (!allowed) return new Response("Accès réservé", { status: 403 });
 
   const cols = columnsFor(kind);
   const wb = new ExcelJS.Workbook();
@@ -64,13 +71,20 @@ export async function GET(req: Request) {
   };
 
   // 1re feuille : à remplir (vide). 2e : exemple. 3e : mode d'emploi.
-  fill(wb.addWorksheet(kind === "equipements" ? "Équipements" : "Historique"), []);
+  fill(wb.addWorksheet(kind === "equipements" ? "Équipements" : kind === "pieces" ? "Pièces" : "Historique"), []);
   fill(wb.addWorksheet("Exemple"), examples[kind]);
 
   const help = wb.addWorksheet("Mode d'emploi");
   help.columns = [{ width: 26 }, { width: 13 }, { width: 100 }];
   const intro =
-    kind === "equipements"
+    kind === "pieces"
+      ? [
+          "Import des pièces et de leur stock dans Octopus",
+          "1. Créez d'abord vos magasins dans Octopus (Pièces > Magasins). 2. Remplissez la première feuille (« Pièces »), une ligne par pièce.",
+          "3. Dans Octopus : Pièces > Importer, déposez ce fichier, cliquez sur « Vérifier » puis sur « Importer ».",
+          "Une référence déjà présente met à jour la fiche (les cases vides ne changent rien). La quantité en stock est tracée dans le journal des mouvements : entrée pour une nouvelle pièce, correction de l'écart pour une pièce existante.",
+        ]
+      : kind === "equipements"
       ? [
           "Import des équipements dans Octopus",
           "1. Remplissez la première feuille (« Équipements »), une ligne par équipement. La feuille « Exemple » montre trois lignes types.",
@@ -101,7 +115,7 @@ export async function GET(req: Request) {
   help.mergeCells(help.lastRow!.number, 1, help.lastRow!.number, 3);
 
   const buf = await wb.xlsx.writeBuffer();
-  const name = kind === "equipements" ? "Octopus - modele import equipements.xlsx" : "Octopus - modele import historique.xlsx";
+  const name = `Octopus - modele import ${kind === "pieces" ? "pieces" : kind}.xlsx`;
   return new Response(buf as ArrayBuffer, {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

@@ -1,7 +1,7 @@
 // Colonnes des fichiers d'import. Les en-têtes sont reconnus sans tenir compte des majuscules, des accents,
 // des astérisques ni des espaces ; plusieurs variantes sont acceptées pour chaque colonne (alias).
 
-export type ImportKind = "equipements" | "historique";
+export type ImportKind = "equipements" | "historique" | "pieces";
 
 export type ColumnDef = {
   key: string;
@@ -48,7 +48,23 @@ export const historyColumns: ColumnDef[] = [
   { key: "report", header: "Compte rendu", width: 50, help: "Ce qui a été constaté et fait.", aliases: ["compte-rendu", "rapport", "commentaire", "observations", "travaux realises"] },
 ];
 
-export const columnsFor = (k: ImportKind) => (k === "equipements" ? equipmentColumns : historyColumns);
+export const partColumns: ColumnDef[] = [
+  { key: "reference", header: "Référence", required: true, width: 16, help: "Code unique de la pièce. Ex. : AQU001. Si la référence existe déjà, la fiche est mise à jour.", aliases: ["code piece", "code", "ref", "code article", "reference piece", "article"] },
+  { key: "name", header: "Désignation", required: true, width: 36, help: "Nom de la pièce. Ex. : Courroie crantée AQ1.", aliases: ["libelle", "nom", "description", "designation piece"] },
+  { key: "family", header: "Famille", width: 18, help: "Regroupement libre : machine, ligne ou type de pièce. Ex. : PALETTISEUR, Roulements.", aliases: ["categorie", "groupe", "famille piece"] },
+  { key: "unit", header: "Unité", width: 10, help: "u (unité), m, L, kg, rouleau, lot, boîte, paire… « UNITE » ou vide = u.", aliases: ["unite", "unite de stock", "u"] },
+  { key: "stocked", header: "Gérée en stock", width: 12, help: "X, Oui ou vide. Une pièce non gérée en stock peut être référencée sans quantité. Par défaut (colonne absente) : oui.", list: ["X", "Non"], aliases: ["geree en stock", "stockee", "stock gere", "gere en stock"] },
+  { key: "critical", header: "Critique", width: 10, help: "X ou Oui si son absence arrête une machine.", list: ["X"], aliases: ["piece critique", "critique"] },
+  { key: "store", header: "Magasin", width: 14, help: "Code ou nom du magasin. Peut rester vide s'il n'y a qu'un magasin actif. Le magasin doit exister (Pièces > Magasins).", aliases: ["code magasin", "depot"] },
+  { key: "bin", header: "Emplacement", width: 16, help: "Rangement dans le magasin : allée, étagère, tiroir.", aliases: ["emplacement de rangement", "casier", "rangement", "adresse"] },
+  { key: "quantity", header: "Quantité en stock", width: 12, help: "Stock physique actuel. Ex. : 12. Sur une pièce existante, l'écart est enregistré comme une correction de stock.", aliases: ["quantite reelle", "quantite", "stock", "qte", "stock reel", "quantite physique"] },
+  { key: "min", header: "Seuil minimum", width: 12, help: "Alerte quand le stock descend à ce niveau. Ex. : 2.", aliases: ["seuil de reapprovisionnement", "seuil", "stock mini", "stock minimum", "minimum", "seuil mini", "point de commande"] },
+  { key: "reorder", header: "Quantité à commander", width: 12, help: "Quantité habituelle de réapprovisionnement.", aliases: ["quantite a commander", "quantite de commande", "qte commande", "lot de commande"] },
+  { key: "cost", header: "Prix unitaire (€)", width: 12, help: "Prix moyen unitaire HT (PUMP). Sert à valoriser le stock.", aliases: ["pump", "cmup", "prix unitaire", "prix moyen", "cout unitaire", "prix", "pu"] },
+  { key: "barcode", header: "Code-barres", width: 16, help: "Facultatif.", aliases: ["code barre", "ean", "gencod"] },
+];
+
+export const columnsFor = (k: ImportKind) => (k === "equipements" ? equipmentColumns : k === "pieces" ? partColumns : historyColumns);
 
 /** « Équipement parent* » → « equipement parent » */
 export const normalizeHeader = (h: string) =>

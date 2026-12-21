@@ -402,3 +402,169 @@ export async function importHistory(user: CurrentUser, parsed: ParsedFile, opts:
     return report;
   });
 }
+
+/* ====================================================================== */
+/*                                 Pièces                                 */
+/* ====================================================================== */
+
+const unitOf = (v: string | null) => {
+  if (!v) return null;
+  const f = fold(v);
+  if (/^(u|un|unite|unites|piece|pieces|pce|pc|pcs|ea|unit)$/.test(f)) return "u";
+  if (/^(m|metre|metres|ml)$/.test(f)) return "m";
+  if (/^(l|litre|litres|lt)$/.test(f)) return "L";
+  if (/^(kg|kilo|kilos|kilogramme|kilogrammes)$/.test(f)) return "kg";
+  if (/^(rouleau|rouleaux|rlx|rl)$/.test(f)) return "rouleau";
+  if (/^(boite|boites|bte)$/.test(f)) return "boîte";
+  if (/^(paire|paires)$/.test(f)) return "paire";
+  if (/^(lot|lots)$/.test(f)) return "lot";
+  if (v.trim().length > 12) throw new RowError(`Unité « ${v} » trop longue (12 caractères au maximum).`);
+  return v.trim().toLowerCase();
+};
+
+const yesNo = (v: string | null, label: string) => {
+  if (v === null) return null;
+  const f = fold(v);
+  if (/^(x|oui|o|yes|y|vrai|true|1)$/.test(f)) return true;
+  if (/^(non|n|no|faux|false|0|-)$/.test(f)) return false;
+  throw new RowError(`${label} « ${v} » non reconnu : X, Oui ou Non.`);
+};
+
+export async function importParts(user: CurrentUser, parsed: ParsedFile, opts: { commit: boolean; updateExisting: boolean }) {
+  const report = newReport("pieces", parsed, opts.commit);
+  if (parsed.missing.length) return report;
+  const hasStockedColumn = parsed.columns.includes("stocked");
+  const fmtQ = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 3 });
+
+  return finish(opts.commit, async (tx) => {
+    const sites = visibleSites(user);
+    const stores = await tx<{ id: string; code: string; name: string }[]>`
+      select id, code, name from stores where active and (${sites}::uuid[] is null or site_id = any(${sites}::uuid[])) order by code`;
+    const existing = new Map<string, { id: string; avg: number }>();
+    for (const p of await tx<{ id: string; reference: string; avg: number }[]>`select id, reference, avg_cost_cents::float8 as avg from parts`) {
+      existing.set(p.reference.toUpperCase(), { id: p.id, avg: p.avg });
+    }
+    const seen = new Map<string, number>();
+    let stockLines = 0;
+    let stockQty = 0;
+
+    const storeOf = (v: string | null) => {
+      if (!v) {
+        if (stores.length === 1) return stores[0];
+        if (stores.length === 0) throw new RowError("Aucun magasin actif : créez d'abord un magasin (Pièces > Magasins).");
+        throw new RowError(`Magasin non renseigné : précisez-le (${stores.map((s) => s.code).join(", ")}).`);
+      }
+      const f = fold(v);
+      const s = stores.find((x) => fold(x.code) === f || fold(x.name) === f);
+      if (!s) throw new RowError(`Magasin « ${v} » inconnu ou désactivé. Créez-le dans Pièces > Magasins.`);
+      return s;
+    };
+    const qty = (k: string, label: string, v: ParsedFile["rows"][number]["values"]) => {
+      const n = num(v[k]);
+      if (n === null) return null;
+      if (Number.isNaN(n) || n < 0 || n > 1e9) throw new RowError(`${label} « ${text(v[k])} » illisible ou négatif.`);
+      return Math.round(n * 1000) / 1000;
+    };
+
+    for (const row of parsed.rows) {
+      const v = row.values;
+      const ref = text(v.reference);
+      const name = text(v.name);
+      const label = [ref, name].filter(Boolean).join(" — ") || "(ligne vide)";
+      try {
+        await tx.savepoint(async (sp) => {
+          if (!ref) throw new RowError("Référence obligatoire.");
+          if (ref.length > 60) throw new RowError("Référence trop longue (60 caractères au maximum).");
+          const key = ref.toUpperCase();
+          if (seen.has(key)) throw new RowError(`Référence en double dans le fichier (déjà ligne ${seen.get(key)}).`);
+          seen.set(key, row.line);
+          if (name && name.length > 160) throw new RowError("Désignation trop longue (160 caractères au maximum).");
+          const family = text(v.family)?.slice(0, 60) ?? null;
+          const unit = unitOf(text(v.unit));
+          const stockedCell = yesNo(text(v.stocked), "Gérée en stock");
+          const critical = yesNo(text(v.critical), "Critique");
+          const quantity = qty("quantity", "Quantité", v);
+          const min = qty("min", "Seuil minimum", v);
+          const reorder = qty("reorder", "Quantité à commander", v);
+          const costEuros = num(v.cost);
+          if (costEuros !== null && (Number.isNaN(costEuros) || costEuros < 0)) throw new RowError(`Prix « ${text(v.cost)} » illisible.`);
+          const cost = costEuros === null ? null : Math.round(costEuros * 100);
+          const barcode = text(v.barcode)?.slice(0, 60) ?? null;
+          const bin = text(v.bin)?.slice(0, 40) ?? null;
+          // Colonne absente : gérée en stock. Colonne présente et case vide : non gérée.
+          const stocked = stockedCell ?? (hasStockedColumn ? false : null);
+
+          const ex = existing.get(key);
+          if (ex && !opts.updateExisting) {
+            push(report, { line: row.line, status: "skip", label, message: "Existe déjà : ignorée (mise à jour désactivée)." });
+            return;
+          }
+          if (!ex && !name) throw new RowError("Désignation obligatoire pour une nouvelle pièce.");
+          if (barcode) {
+            const [dup] = await sp`select reference from parts where barcode = ${barcode} and upper(reference) <> ${key}`;
+            if (dup) throw new RowError(`Code-barres déjà utilisé par la pièce ${dup.reference}.`);
+          }
+          const isStocked = stocked ?? true;
+          const wantsStock = isStocked && (quantity !== null || min !== null || reorder !== null || bin !== null);
+          const store = wantsStock ? storeOf(text(v.store)) : text(v.store) ? storeOf(text(v.store)) : null;
+          let message: string | undefined;
+          if (!isStocked && quantity) message = "Pièce non gérée en stock : la quantité est ignorée.";
+
+          let id: string;
+          let status: RowStatus;
+          if (ex) {
+            if (stocked === false) {
+              const [left] = await sp<{ n: number }[]>`select coalesce(sum(quantity), 0)::float8 as n from part_stock where part_id = ${ex.id}`;
+              if (left.n > 0) throw new RowError("Pièce marquée « non gérée en stock » alors qu'elle a du stock dans Octopus.");
+            }
+            await sp`
+              update parts set name = coalesce(${name}, name), family = coalesce(${family}, family), unit = coalesce(${unit}, unit),
+                is_stocked = coalesce(${stocked}, is_stocked), is_critical = coalesce(${critical}, is_critical),
+                barcode = coalesce(${barcode}, barcode), avg_cost_cents = coalesce(${cost}, avg_cost_cents), updated_at = now()
+              where id = ${ex.id}`;
+            await sp`insert into audit_log (entity_type, entity_id, action, user_id) values ('part', ${ex.id}, 'import:update', ${user.id})`;
+            id = ex.id;
+            status = "update";
+          } else {
+            const [p] = await sp<{ id: string }[]>`
+              insert into parts (reference, name, family, unit, is_stocked, is_critical, barcode, avg_cost_cents)
+              values (${ref}, ${name}, ${family}, ${unit ?? "u"}, ${isStocked}, ${critical ?? false}, ${barcode}, ${cost ?? 0})
+              returning id`;
+            await sp`insert into audit_log (entity_type, entity_id, action, user_id) values ('part', ${p.id}, 'import:create', ${user.id})`;
+            existing.set(key, { id: p.id, avg: cost ?? 0 });
+            id = p.id;
+            status = "create";
+          }
+
+          if (store && isStocked) {
+            await sp`insert into part_stock (part_id, store_id) values (${id}, ${store.id}) on conflict do nothing`;
+            const [cur] = await sp<{ quantity: number }[]>`
+              select quantity::float8 as quantity from part_stock where part_id = ${id} and store_id = ${store.id} for update`;
+            await sp`
+              update part_stock set min_quantity = coalesce(${min}, min_quantity), reorder_quantity = coalesce(${reorder}, reorder_quantity),
+                bin = coalesce(${bin}, bin), updated_at = now()
+              where part_id = ${id} and store_id = ${store.id}`;
+            if (quantity !== null && quantity !== cur.quantity) {
+              const delta = Math.round((quantity - cur.quantity) * 1000) / 1000;
+              const unitCost = cost ?? existing.get(key)!.avg;
+              // Nouvelle pièce ou stock vide : une entrée (reprise). Sinon : une correction de l'écart.
+              const kind = cur.quantity === 0 && delta > 0 ? "in" : "adjustment";
+              await sp`
+                insert into stock_movements (part_id, store_id, kind, quantity, unit_cost_cents, comment, moved_by)
+                values (${id}, ${store.id}, ${kind}, ${delta}, ${Math.round(unitCost)}, 'Reprise de stock (import)', ${user.id})`;
+              await sp`update part_stock set quantity = ${quantity} where part_id = ${id} and store_id = ${store.id}`;
+              if (status === "update") message = `Stock ${store.code} : ${fmtQ(cur.quantity)} → ${fmtQ(quantity)} (correction enregistrée).`;
+              stockLines++;
+              stockQty += quantity;
+            }
+          }
+          push(report, { line: row.line, status, label, message });
+        });
+      } catch (e) {
+        push(report, { line: row.line, status: "error", label, message: friendly(e) });
+      }
+    }
+    if (stockLines) report.notes.push(`Stock repris sur ${stockLines} pièce(s), ${fmtQ(stockQty)} unité(s) au total ; chaque reprise est tracée dans le journal des mouvements.`);
+    return report;
+  });
+}

@@ -36,7 +36,15 @@ export default async function PartPage({ params }: { params: Promise<{ id: strin
       <Breadcrumb items={[{ label: "Pièces", href: "/pieces" }, { label: p.reference }]} />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-mono text-sm text-muted">{p.reference}</p>
+          <p className="text-sm text-muted">
+            <span className="font-mono">{p.reference}</span>
+            {p.family && (
+              <>
+                {" · "}
+                <Link href={`/pieces?famille=${encodeURIComponent(p.family)}`} className="hover:underline">{p.family}</Link>
+              </>
+            )}
+          </p>
           <h1 className="break-words text-xl font-[650]">{p.name}</h1>
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
             {!p.active && <Badge tone="neutral">Désactivé</Badge>}

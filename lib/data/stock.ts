@@ -71,7 +71,7 @@ export async function saveStore(user: CurrentUser, id: string | null, input: z.i
 export type StockLevel = "ok" | "low" | "out" | "none";
 
 export type PartRow = {
-  id: string; reference: string; name: string; unit: string; isCritical: boolean; isStocked: boolean; active: boolean;
+  id: string; reference: string; name: string; family: string | null; unit: string; isCritical: boolean; isStocked: boolean; active: boolean;
   avgCostCents: number; totalQty: number; level: StockLevel; stores: { code: string; qty: number; bin: string | null }[];
 };
 
@@ -84,12 +84,12 @@ const levelSql = sql`
 
 export async function listParts(
   user: CurrentUser,
-  f: { q?: string; store?: string; alert?: "seuil" | "rupture"; critical?: boolean; inactive?: boolean } = {},
+  f: { q?: string; store?: string; family?: string; alert?: "seuil" | "rupture"; critical?: boolean; inactive?: boolean } = {},
 ) {
   const sites = visibleSites(user);
   const q = f.q?.trim() ? `%${f.q.trim()}%` : null;
   const rows = await sql<PartRow[]>`
-    select p.id, p.reference, p.name, p.unit, p.is_critical, p.is_stocked, p.active, p.avg_cost_cents::float8 as avg_cost_cents,
+    select p.id, p.reference, p.name, p.family, p.unit, p.is_critical, p.is_stocked, p.active, p.avg_cost_cents::float8 as avg_cost_cents,
            coalesce(sum(ps.quantity), 0)::float8 as total_qty,
            ${levelSql} as level,
            coalesce(json_agg(json_build_object('code', st.code, 'qty', ps.quantity::float8, 'bin', ps.bin) order by st.code)
@@ -103,6 +103,7 @@ export async function listParts(
       and (${q}::text is null or p.reference ilike ${q} or p.name ilike ${q} or p.barcode = ${f.q?.trim() ?? ""}
            or exists (select 1 from part_suppliers x where x.part_id = p.id and x.supplier_ref ilike ${q}))
       and (${f.critical ?? false} = false or p.is_critical)
+      and (${f.family?.trim() || null}::text is null or lower(p.family) = lower(${f.family?.trim() || null}))
       and (${f.store ?? null}::uuid is null or ps.store_id is not null)
     group by p.id
     order by p.reference
@@ -133,7 +134,7 @@ export type Movement = {
 export type MovementKind = "in" | "out" | "transfer_in" | "transfer_out" | "adjustment" | "return";
 
 export type PartDetail = {
-  id: string; reference: string; name: string; unit: string; barcode: string | null; isCritical: boolean; isStocked: boolean;
+  id: string; reference: string; name: string; family: string | null; unit: string; barcode: string | null; isCritical: boolean; isStocked: boolean;
   active: boolean; avgCostCents: number; updatedAt: Date;
   stock: PartStockLine[]; movements: Movement[];
   equipment: { id: string; code: string; name: string; quantity: number }[];
@@ -150,7 +151,7 @@ export async function getPart(user: CurrentUser, id: string): Promise<PartDetail
   if (!z.string().uuid().safeParse(id).success) return null;
   const sites = visibleSites(user);
   const [p] = await sql<Omit<PartDetail, "stock" | "movements" | "equipment" | "suppliers" | "consumption12m">[]>`
-    select id, reference, name, unit, barcode, is_critical, is_stocked, active, avg_cost_cents::float8 as avg_cost_cents, updated_at
+    select id, reference, name, family, unit, barcode, is_critical, is_stocked, active, avg_cost_cents::float8 as avg_cost_cents, updated_at
     from parts where id = ${id}`;
   if (!p) return null;
   const [stock, movements, equipment, suppliers, [cons]] = await Promise.all([
@@ -192,6 +193,7 @@ const qty = z.number({ message: "Quantité invalide." }).min(0, "Quantité inval
 export const partSchema = z.object({
   reference: z.string().trim().min(1, "La référence est obligatoire.").max(60, "60 caractères au maximum."),
   name: z.string().trim().min(2, "Indiquez la désignation.").max(160),
+  family: z.string().trim().max(60, "60 caractères au maximum.").optional().transform((v) => v || null),
   unit: z.string().trim().min(1, "Indiquez l'unité.").max(12),
   barcode: z.string().trim().max(60).optional().transform((v) => v || null),
   isCritical: z.boolean(),
@@ -218,7 +220,7 @@ export async function savePart(user: CurrentUser, id: string | null, input: z.in
       if (left.n > 0) return { error: "Cette pièce a encore du stock : sortez-la ou corrigez le stock avant de la passer en « non stockée ».", field: "isStocked" };
     }
     await sql`
-      update parts set reference = ${input.reference}, name = ${input.name}, unit = ${input.unit}, barcode = ${input.barcode},
+      update parts set reference = ${input.reference}, name = ${input.name}, family = ${input.family}, unit = ${input.unit}, barcode = ${input.barcode},
         is_critical = ${input.isCritical}, is_stocked = ${input.isStocked}, active = ${input.active}, updated_at = now()
       where id = ${id}`;
     await sql`insert into audit_log (entity_type, entity_id, action, user_id) values ('part', ${id}, 'update', ${user.id})`;
@@ -228,8 +230,8 @@ export async function savePart(user: CurrentUser, id: string | null, input: z.in
   if (init && !(await storeVisible(user, init.storeId))) return { error: "Magasin introuvable.", field: "storeId" };
   return sql.begin(async (tx) => {
     const [p] = await tx<{ id: string }[]>`
-      insert into parts (reference, name, unit, barcode, is_critical, is_stocked, active, avg_cost_cents)
-      values (${input.reference}, ${input.name}, ${input.unit}, ${input.barcode}, ${input.isCritical}, ${input.isStocked}, true,
+      insert into parts (reference, name, family, unit, barcode, is_critical, is_stocked, active, avg_cost_cents)
+      values (${input.reference}, ${input.name}, ${input.family}, ${input.unit}, ${input.barcode}, ${input.isCritical}, ${input.isStocked}, true,
               ${init ? Math.round(init.unitCostCents) : 0})
       returning id`;
     if (init) {
@@ -262,6 +264,12 @@ export async function saveStockSettings(user: CurrentUser, partId: string, input
     on conflict (part_id, store_id) do update set bin = excluded.bin, min_quantity = excluded.min_quantity,
       reorder_quantity = excluded.reorder_quantity, updated_at = now()`;
   return { ok: true as const };
+}
+
+export async function partFamilies() {
+  const rows = await sql<{ family: string }[]>`
+    select min(family) as family from parts where family is not null and family <> '' group by lower(family) order by 1`;
+  return rows.map((r) => r.family);
 }
 
 /* ---------------- Nomenclature (pièces d'un équipement) ---------------- */

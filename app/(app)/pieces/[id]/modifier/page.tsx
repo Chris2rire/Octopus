@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth";
-import { getPart } from "@/lib/data/stock";
+import { getPart, partFamilies } from "@/lib/data/stock";
 import { Breadcrumb, PageHeader } from "@/components/ui/display";
 import { PartForm } from "../../part-form";
 
@@ -9,7 +9,7 @@ export const metadata = { title: "Modifier la pièce — Octopus" };
 export default async function EditPartPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requirePermission("stock", "update");
   const { id } = await params;
-  const p = await getPart(user, id);
+  const [p, families] = await Promise.all([getPart(user, id), partFamilies()]);
   if (!p) notFound();
   return (
     <div className="flex flex-col gap-5">
@@ -18,7 +18,8 @@ export default async function EditPartPage({ params }: { params: Promise<{ id: s
       <PartForm
         id={p.id}
         stores={[]}
-        initial={{ reference: p.reference, name: p.name, unit: p.unit, barcode: p.barcode ?? "", isCritical: p.isCritical, isStocked: p.isStocked, active: p.active }}
+        families={families}
+        initial={{ reference: p.reference, name: p.name, family: p.family ?? "", unit: p.unit, barcode: p.barcode ?? "", isCritical: p.isCritical, isStocked: p.isStocked, active: p.active }}
       />
     </div>
   );

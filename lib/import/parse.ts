@@ -5,7 +5,7 @@ import { fromLocalInput } from "../format";
 
 export type Cell = string | number | Date | null;
 export type ParsedRow = { line: number; values: Record<string, Cell> };
-export type ParsedFile = { rows: ParsedRow[]; missing: string[]; ignored: string[]; sheet?: string };
+export type ParsedFile = { rows: ParsedRow[]; missing: string[]; ignored: string[]; sheet?: string; columns: string[] };
 
 export const MAX_ROWS = 20000;
 
@@ -53,7 +53,7 @@ export async function parseImportFile(kind: ImportKind, name: string, buf: Buffe
     rows.push({ line: i + 1, values });
     if (rows.length > MAX_ROWS) throw new Error(`Trop de lignes : ${MAX_ROWS} au maximum par fichier. Découpez le fichier.`);
   }
-  return { rows, missing, ignored, sheet: sheetName };
+  return { rows, missing, ignored, sheet: sheetName, columns: [...map.values()] };
 }
 
 function cellValue(v: ExcelJS.CellValue): Cell {

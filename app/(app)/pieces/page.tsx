@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { ArrowLeftRight, Package, Plus, Search, Warehouse } from "lucide-react";
+import { ArrowLeftRight, FileUp, Package, Plus, Search, Warehouse } from "lucide-react";
 import { can, requirePermission } from "@/lib/auth";
-import { listParts, listStores, partsForPicker, storesFor, openWorkOrdersFor, type PartRow } from "@/lib/data/stock";
+import { listParts, listStores, partFamilies, partsForPicker, storesFor, openWorkOrdersFor, type PartRow } from "@/lib/data/stock";
+import { AutoSubmitSelect } from "@/components/auto-submit-select";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState, PageHeader } from "@/components/ui/display";
@@ -22,23 +23,24 @@ function Level({ p }: { p: PartRow }) {
 export default async function PartsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; magasin?: string; alerte?: string; critique?: string; inactifs?: string }>;
+  searchParams: Promise<{ q?: string; magasin?: string; famille?: string; alerte?: string; critique?: string; inactifs?: string }>;
 }) {
   const user = await requirePermission("stock", "read");
   const sp = await searchParams;
   const alert = sp.alerte === "rupture" || sp.alerte === "seuil" ? sp.alerte : undefined;
   const canUpdate = can(user, "stock", "update");
   const canMove = can(user, "stock", "create") || canUpdate;
-  const [rows, stores] = await Promise.all([
-    listParts(user, { q: sp.q, store: sp.magasin, alert, critical: sp.critique === "1", inactive: sp.inactifs === "1" }),
+  const [rows, stores, families] = await Promise.all([
+    listParts(user, { q: sp.q, store: sp.magasin, family: sp.famille, alert, critical: sp.critique === "1", inactive: sp.inactifs === "1" }),
     listStores(user),
+    partFamilies(),
   ]);
   const [pickerParts, dialogStores, wos] = canMove
     ? await Promise.all([partsForPicker(user), storesFor(user), openWorkOrdersFor(user)])
     : [[], [], []];
   const kinds: MovementKindInput[] = canUpdate ? ["out", "return", "in", "transfer", "adjustment"] : ["out", "return"];
-  const keep = { q: sp.q, magasin: sp.magasin, alerte: sp.alerte, critique: sp.critique, inactifs: sp.inactifs };
-  const filtered = !!(sp.q || sp.magasin || alert || sp.critique || sp.inactifs);
+  const keep = { q: sp.q, magasin: sp.magasin, famille: sp.famille, alerte: sp.alerte, critique: sp.critique, inactifs: sp.inactifs };
+  const filtered = !!(sp.q || sp.magasin || sp.famille || alert || sp.critique || sp.inactifs);
   const store = stores.find((s) => s.id === sp.magasin);
 
   return (
@@ -63,6 +65,11 @@ export default async function PartsPage({
               />
             )}
             {canUpdate && (
+              <Button asChild variant="secondary">
+                <Link href="/import?type=pieces"><FileUp /> Importer</Link>
+              </Button>
+            )}
+            {canUpdate && (
               <Button asChild>
                 <Link href="/pieces/nouveau"><Plus /> Nouvelle pièce</Link>
               </Button>
@@ -72,17 +79,25 @@ export default async function PartsPage({
       />
 
       <div className="flex flex-wrap items-center gap-2">
-        <form className="relative w-full max-w-sm" role="search">
-          <label className="sr-only" htmlFor="part-q">Rechercher une pièce</label>
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
-          <input
-            id="part-q"
-            name="q"
-            defaultValue={sp.q}
-            placeholder="Référence, désignation, code-barres"
-            className="h-9 w-full rounded-md border border-border-input bg-bg pl-9 pr-3 text-base max-lg:h-11"
-          />
-          {Object.entries(keep).filter(([k, v]) => k !== "q" && v).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+        <form className="flex w-full flex-wrap gap-2 sm:w-auto" role="search">
+          <div className="relative w-full sm:w-80">
+            <label className="sr-only" htmlFor="part-q">Rechercher une pièce</label>
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
+            <input
+              id="part-q"
+              name="q"
+              defaultValue={sp.q}
+              placeholder="Référence, désignation, code-barres"
+              className="h-9 w-full rounded-md border border-border-input bg-bg pl-9 pr-3 text-base max-lg:h-11"
+            />
+          </div>
+          {families.length > 0 && (
+            <>
+              <label className="sr-only" htmlFor="part-family">Famille</label>
+              <AutoSubmitSelect id="part-family" name="famille" value={sp.famille} options={families} placeholder="Toutes les familles" />
+            </>
+          )}
+          {Object.entries(keep).filter(([k, v]) => k !== "q" && k !== "famille" && v).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
         </form>
         <FilterLink param="alerte" value="seuil" label="Sous le seuil" current={sp.alerte} extra={{ ...keep, alerte: undefined }} />
         <FilterLink param="alerte" value="rupture" label="En rupture" current={sp.alerte} extra={{ ...keep, alerte: undefined }} />
@@ -119,6 +134,7 @@ export default async function PartsPage({
                 <tr className="border-b border-border">
                   <th scope="col" className="px-3 py-2 font-medium">Référence</th>
                   <th scope="col" className="px-3 py-2 font-medium">Désignation</th>
+                  <th scope="col" className="px-3 py-2 font-medium">Famille</th>
                   <th scope="col" className="px-3 py-2 text-right font-medium">Stock</th>
                   <th scope="col" className="px-3 py-2 font-medium">Par magasin</th>
                   <th scope="col" className="px-3 py-2 text-right font-medium">Coût moyen</th>
@@ -135,6 +151,7 @@ export default async function PartsPage({
                       {p.name}
                       {p.isCritical && <Badge tone="danger" className="ml-2">Critique</Badge>}
                     </td>
+                    <td className="px-3 py-2.5 text-sm">{p.family ?? <span className="text-muted">—</span>}</td>
                     <td className="px-3 py-2.5 text-right font-medium tabular">{p.isStocked ? `${fmtQty(p.totalQty)} ${p.unit}` : "—"}</td>
                     <td className="px-3 py-2.5 text-sm text-muted">
                       {p.stores.map((s) => `${s.code} ${fmtQty(s.qty)}`).join(" · ") || "—"}
@@ -158,6 +175,7 @@ export default async function PartsPage({
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <Level p={p} />
+                  {p.family && <span className="text-sm text-muted">{p.family}</span>}
                   {p.isCritical && <Badge tone="danger">Critique</Badge>}
                 </div>
               </li>

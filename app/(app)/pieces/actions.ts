@@ -63,6 +63,7 @@ export async function savePartAction(id: string | null, _: FormState, form: Form
   const parsed = partSchema.safeParse({
     reference: v.reference,
     name: v.name,
+    family: v.family,
     unit: v.unit,
     barcode: v.barcode,
     isCritical: v.isCritical === "on",

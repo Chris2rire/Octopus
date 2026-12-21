@@ -79,3 +79,4 @@ Module FM (multi-clients devis factures SLA),FM,could,yes,skip,autre produit
 Marque logo textes et écrans DIMO Maint,marque,must,yes,skip,propriété de DIMO ; identité propre via /replica-brand
 Support éditeur et formation,service,could,yes,skip,service et non fonction
 Absences et congés des intervenants,ressources,should,yes,yes,"S26 | saisie, chevauchement refusé, BT prévus signalés, visibles dans le planning S12"
+Import des pièces et du stock (Excel / CSV),stock,should,yes,yes,"S25 | vérification à blanc, colonnes MicroMaint reconnues, familles, reprise de stock tracée (entrée ou correction)"

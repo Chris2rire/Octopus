@@ -28,7 +28,14 @@ export function ImportPanel({ kind }: { kind: ImportKind }) {
   const [busy, setBusy] = React.useState<null | "check" | "import">(null);
   const [onlyErrors, setOnlyErrors] = React.useState(false);
   const inputRef = React.useRef<HTMLInputElement>(null);
-  const what = kind === "equipements" ? "équipement" : "bon de travail";
+  const what = kind === "equipements" ? "équipement" : kind === "pieces" ? "pièce" : "bon de travail";
+  const done_ = kind === "pieces" ? { created: "créée(s)", updated: "mise(s) à jour" } : { created: "créé(s)", updated: "mis à jour" };
+  const target =
+    kind === "equipements"
+      ? { href: "/equipements", label: "Voir les équipements" }
+      : kind === "pieces"
+        ? { href: "/pieces", label: "Voir les pièces" }
+        : { href: "/bons?vue=closed", label: "Voir les bons clôturés" };
 
   const choose = (f: File | null) => {
     setFile(f);
@@ -66,10 +73,10 @@ export function ImportPanel({ kind }: { kind: ImportKind }) {
       {done?.report && (
         <Alert
           tone="success"
-          title={`Import terminé : ${done.report.counts.create} ${what}(s) créé(s)${done.report.counts.update ? `, ${done.report.counts.update} mis à jour` : ""}`}
+          title={`Import terminé : ${done.report.counts.create} ${what}(s) ${done_.created}${done.report.counts.update ? `, ${done.report.counts.update} ${done_.updated}` : ""}`}
           action={
             <Button asChild size="sm" variant="secondary">
-              <Link href={kind === "equipements" ? "/equipements" : "/bons?vue=closed"}>{kind === "equipements" ? "Voir les équipements" : "Voir les bons clôturés"}</Link>
+              <Link href={target.href}>{target.label}</Link>
             </Button>
           }
         >
@@ -84,6 +91,7 @@ export function ImportPanel({ kind }: { kind: ImportKind }) {
             Téléchargez le modèle Excel, puis remplissez la <strong>première feuille</strong>, une ligne par {what}. La feuille « Exemple » montre des lignes types, et
             la feuille « Mode d&apos;emploi » décrit chaque colonne.
             {kind === "historique" && " Importez d'abord les équipements : chaque bon doit désigner un équipement existant."}
+            {kind === "pieces" && " Créez d'abord vos magasins (Pièces › Magasins) : la quantité en stock est enregistrée dans le magasin indiqué."}
           </p>
           <Button asChild variant="secondary" className="shrink-0">
             <a href={`/api/import/modele?type=${kind}`} download>
@@ -121,11 +129,15 @@ export function ImportPanel({ kind }: { kind: ImportKind }) {
               <X className="size-4" /> Retirer le fichier
             </button>
           )}
-          {kind === "equipements" && (
+          {(kind === "equipements" || kind === "pieces") && (
             <Checkbox
               checked={updateExisting}
               onCheckedChange={(c) => (setUpdateExisting(c === true), setResult(null))}
-              label="Mettre à jour les équipements déjà présents (même code sur le même site)"
+              label={
+                kind === "pieces"
+                  ? "Mettre à jour les pièces déjà présentes (même référence) ; un écart de quantité devient une correction de stock"
+                  : "Mettre à jour les équipements déjà présents (même code sur le même site)"
+              }
             />
           )}
           <Button className="self-start" disabled={!file} loading={busy === "check"} onClick={() => run("check")}>

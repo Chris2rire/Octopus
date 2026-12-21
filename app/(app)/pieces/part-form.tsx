@@ -10,7 +10,7 @@ import { Field, Input, NativeSelect } from "@/components/ui/field";
 import { savePartAction, type FormState } from "./actions";
 
 export type PartFormValues = {
-  reference: string; name: string; unit: string; barcode: string; isCritical: boolean; isStocked: boolean; active: boolean;
+  reference: string; name: string; family: string; unit: string; barcode: string; isCritical: boolean; isStocked: boolean; active: boolean;
 };
 
 const units = ["u", "m", "L", "kg", "lot", "boîte", "rouleau", "paire"];
@@ -19,10 +19,12 @@ export function PartForm({
   id,
   initial,
   stores,
+  families,
 }: {
   id: string | null;
   initial: PartFormValues;
   stores: { id: string; code: string; name: string; siteName: string }[];
+  families: string[];
 }) {
   const [state, onSubmit, pending] = useFormAction<FormState>((s, f) => savePartAction(id, s, f), {});
   const v = state.values ?? {};
@@ -47,7 +49,13 @@ export function PartForm({
           <Field label="Désignation" required error={e.name} className="sm:col-span-2">
             <Input name="name" defaultValue={str("name", initial.name)} maxLength={160} />
           </Field>
-          <Field label="Unité" required error={e.unit} help="Unité de stock et de sortie.">
+          <Field label="Famille" error={e.family} help="Machine, ligne ou type de pièce. Ex. : PALETTISEUR, Roulements.">
+            <Input name="family" list="part-families" defaultValue={str("family", initial.family)} maxLength={60} autoComplete="off" />
+          </Field>
+          <datalist id="part-families">
+            {families.map((f) => <option key={f} value={f} />)}
+          </datalist>
+          <Field label="Unité" required error={e.unit} help="Unité de stock et de consommation.">
             <NativeSelect
               name="unit"
               value={str("unit", unit)}
