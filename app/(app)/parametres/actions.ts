@@ -6,6 +6,7 @@ import {
   changeOwnPassword, familySchema, locationSchema, saveFamily, saveLocation, saveSite, saveUser, siteSchema, userSchema,
 } from "@/lib/data/admin";
 import { clearPrintLogo, LOGO_MAX_BYTES, savePrintLogo } from "@/lib/data/print-logo";
+import { addTemplateVersion, createTemplate, deleteTemplate, templateSchema, updateTemplate } from "@/lib/data/report-templates";
 
 export type FormState = { errors?: Record<string, string>; values?: Record<string, string | string[]>; error?: string; ok?: boolean };
 
@@ -84,6 +85,49 @@ export async function uploadPrintLogoAction(form: FormData): Promise<{ ok?: bool
 export async function removePrintLogoAction(): Promise<{ ok: boolean }> {
   const admin = await requirePermission("admin", "update");
   await clearPrintLogo(admin.id);
+  revalidatePath("/parametres");
+  return { ok: true };
+}
+
+/* ---------------- Modèles Crystal Reports ---------------- */
+
+const fileOf = async (form: FormData) => {
+  const f = form.get("file");
+  return f instanceof File && f.size > 0 ? { name: f.name, buf: Buffer.from(await f.arrayBuffer()) } : null;
+};
+const commentOf = (form: FormData) => String(form.get("comment") ?? "").trim().slice(0, 500) || null;
+
+export async function saveTemplateAction(id: string | undefined, _: FormState, form: FormData): Promise<FormState> {
+  const admin = await requirePermission("admin", "update");
+  const values = vals(form);
+  delete values.file;
+  const p = templateSchema.safeParse(values);
+  if (!p.success) return { errors: flatten(p.error.issues), values };
+  let r;
+  if (id) r = await updateTemplate(admin.id, id, p.data);
+  else {
+    const file = await fileOf(form);
+    if (!file) return { errors: { file: "Choisissez le fichier .rpt." }, values };
+    r = await createTemplate(admin.id, p.data, file, commentOf(form));
+  }
+  if ("error" in r) return r.field ? { errors: { [r.field]: r.error }, values } : { error: r.error, values };
+  revalidatePath("/parametres");
+  return { ok: true };
+}
+
+export async function addTemplateVersionAction(id: string, _: FormState, form: FormData): Promise<FormState> {
+  const admin = await requirePermission("admin", "update");
+  const file = await fileOf(form);
+  if (!file) return { errors: { file: "Choisissez le fichier .rpt." } };
+  const r = await addTemplateVersion(admin.id, id, file, commentOf(form));
+  if ("error" in r) return r.field ? { errors: { [r.field]: r.error } } : { error: r.error };
+  revalidatePath("/parametres");
+  return { ok: true };
+}
+
+export async function deleteTemplateAction(id: string) {
+  const admin = await requirePermission("admin", "delete");
+  await deleteTemplate(admin.id, id);
   revalidatePath("/parametres");
   return { ok: true };
 }

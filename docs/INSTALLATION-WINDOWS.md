@@ -135,6 +135,14 @@ powershell -ExecutionPolicy Bypass -File .\windows\restore.ps1 -File "C:\Octopus
 
 Les bons de travail préventifs sont créés par Octopus lui-même : une minute après le démarrage, puis toutes les 30 minutes. Aucune tâche Windows supplémentaire n'est nécessaire. Le dernier passage est indiqué en bas de la page « Plans préventifs ». Pour suspendre cette création automatique (par exemple pendant une reprise de données), ajoutez `PREVENTIVE_AUTO=off` dans `windows\octopus.env` puis redémarrez Octopus.
 
+## Éditions : logo et modèles Crystal
+
+Dans **Paramétrage → Éditions** :
+- **Logo des éditions** : le logo de l'entreprise imprimé en haut à gauche des documents (PNG, JPEG ou WebP, 1 Mo au maximum).
+- **Modèles Crystal Reports** : vos fichiers `.rpt` conservés avec leurs versions. Octopus ne les exécute pas ; lier un modèle à une édition imprime son nom et sa version en pied de page.
+
+Le logo et les modèles sont enregistrés dans la base de données : ils sont compris dans les sauvegardes et ne quittent jamais le serveur.
+
 ## En cas de problème
 
 **« Cannot read properties of null (reading 'useContext') » pendant la compilation** : la compilation avait été lancée depuis un chemin écrit avec une autre casse que le vrai dossier (`C:\octopus` au lieu de `C:\Octopus`). Depuis la version du 21/12/2026, les scripts corrigent eux-mêmes la casse et repartent d'une compilation propre : relancez simplement la mise à jour.

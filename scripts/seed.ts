@@ -24,7 +24,7 @@ async function main() {
 
   await sql.begin(async (tx) => {
     await tx.unsafe(`
-      truncate audit_log, attachments, work_order_labor, work_order_steps, work_order_subcontracts,
+      truncate report_template_versions, report_templates, audit_log, attachments, work_order_labor, work_order_steps, work_order_subcontracts,
         stock_movements, work_requests, work_orders, preventive_plan_parts, preventive_plans,
         meter_readings, meters, equipment_moves, equipment_parts, contract_equipment, equipment,
         locations, technician_skills, certifications, technician_absences, technicians,

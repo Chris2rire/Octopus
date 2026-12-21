@@ -18,7 +18,7 @@ const roleLabels: Record<string, string> = {
   admin: "Administrateur", responsable: "Responsable maintenance", technicien: "Technicien", magasinier: "Magasinier", demandeur: "Demandeur",
 };
 
-function DialogFooter({ pending, label }: { pending: boolean; label: string }) {
+export function DialogFooter({ pending, label }: { pending: boolean; label: string }) {
   return (
     <div className="-mx-5 -mb-4 mt-2 flex justify-end gap-2 border-t border-border bg-surface px-5 py-3">
       <DialogClose asChild>
@@ -30,7 +30,7 @@ function DialogFooter({ pending, label }: { pending: boolean; label: string }) {
 }
 
 /** Formulaire dans une fenêtre : se ferme et rafraîchit la page quand l'action réussit. */
-function useDialogForm(action: (s: FormState, f: FormData) => Promise<FormState>, okMessage: string) {
+export function useDialogForm(action: (s: FormState, f: FormData) => Promise<FormState>, okMessage: string) {
   const [open, setOpen] = React.useState(false);
   const router = useRouter();
   const toast = useToast();

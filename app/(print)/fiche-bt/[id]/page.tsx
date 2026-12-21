@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth";
 import { workOrderSheet } from "@/lib/data/wo-print";
 import { printLogoInfo } from "@/lib/data/print-logo";
+import { templateForEdition } from "@/lib/data/report-templates";
 import { statusLabels } from "@/components/ui/badge";
 import { OctopusLogo } from "@/components/logo";
 import { cn } from "@/lib/cn";
@@ -52,7 +53,7 @@ function Lines({ count }: { count: number }) {
 export default async function WorkOrderSheetPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requirePermission("work_orders", "read");
   const { id } = await params;
-  const [sheet, logo] = await Promise.all([workOrderSheet(user, id), printLogoInfo()]);
+  const [sheet, logo, model] = await Promise.all([workOrderSheet(user, id), printLogoInfo(), templateForEdition("fiche-bt")]);
   if (!sheet) notFound();
   const { w, path, requester, files, parts, steps, labor, laborMinutes } = sheet;
   const open = w.status !== "closed" && w.status !== "cancelled";
@@ -252,7 +253,7 @@ export default async function WorkOrderSheetPage({ params }: { params: Promise<{
         </div>
 
         <footer className="mt-1 flex justify-between text-[10px] text-muted">
-          <span>Octopus — {w.number}</span>
+          <span>Octopus — {w.number}{model ? ` · Modèle : ${model.fileName} (v${model.version})` : ""}</span>
           <span>Édité le {printedAt} par {user.fullName}</span>
         </footer>
       </main>
