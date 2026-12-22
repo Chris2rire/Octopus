@@ -96,6 +96,8 @@ app/(auth)/login/page.tsx
 app/(print)/fiche-bt/[id]/page.tsx
 app/(print)/fiche-bt/[id]/toolbar.tsx
 app/(print)/layout.tsx
+app/actions/documents.ts
+app/api/documents/[id]/route.ts
 app/api/health/route.ts
 app/api/import/modele/route.ts
 app/api/logo-edition/route.ts
@@ -109,6 +111,7 @@ app/layout.tsx
 app/tokens.css
 components/app-shell.tsx
 components/auto-submit-select.tsx
+components/documents-panel.tsx
 components/equipment-picker.tsx
 components/filter-link.tsx
 components/help/help-content.tsx
@@ -137,6 +140,7 @@ db/migrations/0005_plan_external_ref.sql
 db/migrations/0006_report_templates.sql
 db/migrations/0007_scheduled_jobs.sql
 db/migrations/0008_single_stock.sql
+db/migrations/0009_documents.sql
 docker/.env.example
 docker/Caddyfile
 docker/Dockerfile
@@ -152,6 +156,7 @@ lib/auth.ts
 lib/cn.ts
 lib/data/admin.ts
 lib/data/dashboard.ts
+lib/data/documents.ts
 lib/data/equipment.ts
 lib/data/planning.ts
 lib/data/preventive.ts
@@ -215,6 +220,7 @@ replica/clone-screens/S10.png
 replica/clone-screens/S11-390.png
 replica/clone-screens/S11-820.png
 replica/clone-screens/S11-cloture-820.png
+replica/clone-screens/S11-documents.png
 replica/clone-screens/S11-operations.png
 replica/clone-screens/S11-pieces.png
 replica/clone-screens/S11.png
@@ -251,6 +257,7 @@ scripts/create-admin.mjs
 scripts/migrate.mjs
 scripts/seed.ts
 tests/e2e/aide.mjs
+tests/e2e/documents.mjs
 tests/e2e/fiche-bt.mjs
 tests/e2e/import-pieces.mjs
 tests/e2e/import-plans.mjs
