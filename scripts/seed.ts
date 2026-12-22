@@ -179,23 +179,23 @@ async function main() {
           ${status === "in_progress" ? daysAgo(0, 7) : null}, ${uid.cmartin})`;
     }
 
-    // Stock : magasins, articles, fournisseurs, stock initial et quelques mouvements
+    // Stock : un stock par site, pièces, fournisseurs, stock initial et quelques mouvements
     const store: Record<string, string> = {};
-    for (const [code, name, s] of [["MAG", "Magasin central", site.id], ["ATL", "Armoire atelier", site.id], ["DEP", "Magasin du dépôt", site2.id]] as const) {
-      const [r] = await tx`insert into stores (site_id, code, name) values (${s}, ${code}, ${name}) returning id`;
+    for (const [code, s] of [["MAG", site.id], ["DEP", site2.id]] as const) {
+      const [r] = await tx`insert into stores (site_id, code, name) values (${s}, 'STOCK', 'Stock') returning id`;
       store[code] = r.id;
     }
     const [sup1] = await tx`insert into suppliers (name, contact_name, email, phone) values ('Rouleco Industrie', 'Service commercial', 'commandes@rouleco.example', '04 75 00 00 01') returning id`;
     const [sup2] = await tx`insert into suppliers (name, email) values ('ElecPro Distribution', 'agence@elecpro.example') returning id`;
     const part: Record<string, string> = {};
-    // référence, désignation, unité, critique, coût (centimes), [magasin, quantité, seuil, réappro, emplacement][], fournisseur
+    // référence, désignation, unité, critique, coût (centimes), [site (MAG = usine, DEP = dépôt), quantité, seuil, réappro, emplacement][], fournisseur
     const parts: [string, string, string, boolean, number, [string, number, number, number, string][], string | null][] = [
-      ["ROU-6205-2RS", "Roulement à billes 6205-2RS", "u", false, 840, [["MAG", 12, 4, 10, "A-01-02"], ["ATL", 2, 0, 0, "Tiroir 1"]], sup1.id],
+      ["ROU-6205-2RS", "Roulement à billes 6205-2RS", "u", false, 840, [["MAG", 14, 4, 10, "A-01-02"]], sup1.id],
       ["COUR-SPZ-1250", "Courroie trapézoïdale SPZ 1250", "u", true, 1890, [["MAG", 1, 2, 4, "B-03-01"]], sup1.id],
       ["JOINT-SPI-40", "Joint à lèvre 40 x 62 x 8", "u", false, 420, [["MAG", 6, 2, 6, "A-02-05"]], sup1.id],
       ["FILT-AIR-CMP", "Filtre à air de compresseur", "u", false, 3650, [["MAG", 3, 1, 2, "C-01-01"]], null],
       ["HUILE-ISO46", "Huile hydraulique ISO VG 46", "L", false, 520, [["MAG", 60, 20, 60, "Local huiles"], ["DEP", 20, 0, 0, "Rack 2"]], null],
-      ["GRAISSE-EP2", "Graisse EP2, cartouche 400 g", "u", false, 690, [["ATL", 8, 3, 12, "Étagère haute"]], null],
+      ["GRAISSE-EP2", "Graisse EP2, cartouche 400 g", "u", false, 690, [["MAG", 8, 3, 12, "Étagère haute"]], null],
       ["FUS-10A-GG", "Fusible 10 A gG 10 x 38", "u", false, 95, [["MAG", 40, 10, 50, "E-01-01"]], sup2.id],
       ["CONT-LC1D18", "Contacteur 18 A, bobine 24 V", "u", true, 6400, [["MAG", 0, 1, 2, "E-02-03"]], sup2.id],
       ["CAPT-IND-M18", "Détecteur inductif M18, PNP", "u", false, 4800, [["MAG", 4, 2, 4, "E-03-01"]], sup2.id],

@@ -42,7 +42,7 @@ export function WorkOrderPartsPanel({
     }, {}),
   );
   const total = lines.reduce((t, l) => t + l.costCents, 0);
-  // Dernier magasin de sortie de chaque article : c'est là que le retour est proposé.
+  // Stock d'où chaque pièce est sortie : c'est là que le retour est proposé (utile avec plusieurs sites).
   const storeIdByCode = Object.fromEntries(stores.map((s) => [s.code, s.id]));
   const returnStores = Object.fromEntries(
     movements.filter((m) => m.kind === "out").map((m) => [m.partId, storeIdByCode[m.storeCode]]).filter(([, id]) => id),

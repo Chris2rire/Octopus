@@ -5,8 +5,8 @@ import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/lib/auth";
 import { parseDecimal } from "@/lib/format";
 import {
-  linkEquipment, movementPermission, movementSchema, partSchema, recordMovement, savePart, saveStockSettings, saveStore,
-  stockSettingsSchema, storeSchema, unlinkEquipment, type MovementResult,
+  linkEquipment, movementPermission, movementSchema, partSchema, recordMovement, savePart, saveStockSettings,
+  stockSettingsSchema, unlinkEquipment, type MovementResult,
 } from "@/lib/data/stock";
 
 export type FormState = { errors?: Record<string, string>; values?: Record<string, string>; error?: string; ok?: boolean };
@@ -29,15 +29,14 @@ const refresh = (partId?: string, woId?: string) => {
 /* ---------- Mouvements ---------- */
 
 export async function movementAction(input: Record<string, string>): Promise<MovementResult & { errors?: Record<string, string> }> {
-  const kind = input.kind as "in" | "out" | "return" | "transfer" | "adjustment";
-  if (!["in", "out", "return", "transfer", "adjustment"].includes(kind)) return { error: "Type de mouvement inconnu." };
+  const kind = input.kind as "in" | "out" | "return" | "adjustment";
+  if (!["in", "out", "return", "adjustment"].includes(kind)) return { error: "Type de mouvement inconnu." };
   const user = await requirePermission("stock", movementPermission(kind));
   const cost = opt(input.unitCost);
   const parsed = movementSchema.safeParse({
     kind,
     partId: input.partId,
     storeId: input.storeId,
-    toStoreId: input.toStoreId || undefined,
     quantity: parseDecimal(input.quantity),
     countedQuantity: parseDecimal(input.countedQuantity),
     unitCostCents: cost === undefined ? undefined : Math.round(cost * 100),
@@ -70,9 +69,9 @@ export async function savePartAction(id: string | null, _: FormState, form: Form
     isStocked: stocked,
     active: id ? v.active === "on" : true,
     initial:
-      !id && stocked && v.storeId
+      !id && stocked && v.siteId
         ? {
-            storeId: v.storeId,
+            siteId: v.siteId,
             quantity: v.quantity?.trim() ? parseDecimal(v.quantity) : 0,
             unitCostCents: v.unitCost?.trim() ? Math.round(parseDecimal(v.unitCost) * 100) : 0,
             minQuantity: v.minQuantity?.trim() ? parseDecimal(v.minQuantity) : 0,
@@ -124,18 +123,5 @@ export async function unlinkEquipmentAction(partId: string, equipmentId: string)
   await unlinkEquipment(user, partId, equipmentId);
   refresh(partId);
   revalidatePath(`/equipements/${equipmentId}`);
-  return { ok: true };
-}
-
-/* ---------- Magasins ---------- */
-
-export async function saveStoreAction(id: string | null, input: Record<string, string>): Promise<FormState> {
-  const user = await requirePermission("stock", "update");
-  const parsed = storeSchema.safeParse({ siteId: input.siteId, code: input.code, name: input.name, active: id ? input.active === "on" : true });
-  if (!parsed.success) return { errors: flatten(parsed.error.issues), values: input };
-  const r = await saveStore(user, id, parsed.data);
-  if ("error" in r) return r.field ? { errors: { [r.field]: r.error }, values: input } : { error: r.error, values: input };
-  revalidatePath("/parametres/magasins");
-  refresh();
   return { ok: true };
 }

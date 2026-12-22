@@ -75,7 +75,6 @@ for (const [url, caption, col] of [
   ["/mouvements", "Mouvements de stock", "Type"],
   ["/intervenants", "Liste des intervenants", "Équipe"],
   ["/demandes?statut=toutes", "Demandes d'intervention", "Demandeur"],
-  ["/parametres/magasins", "Liste des magasins", "Nom"],
 ]) {
   await p.goto(BASE + url);
   const t = table(caption);
@@ -83,7 +82,7 @@ for (const [url, caption, col] of [
   await t.getByRole("button", { name: col, exact: true }).click();
   assert((await t.locator("th[aria-sort=ascending]").count()) === 1, `${caption} : tri`);
 }
-step("équipements, plans, mouvements, intervenants, demandes, magasins : tri et filtres sur chaque colonne");
+step("équipements, plans, mouvements, intervenants, demandes : tri et filtres sur chaque colonne");
 
 await p.goto(BASE + "/mouvements");
 const mv = table("Mouvements de stock");

@@ -43,13 +43,13 @@ await p.getByRole("button", { name: "Vérifier le fichier" }).click();
 await p.getByText("7 ligne(s) lue(s)").waitFor();
 const row = (t) => p.getByRole("row").filter({ hasText: t });
 await row("TST001 — DOUBLON").getByText(/Référence en double dans le fichier/).waitFor();
-await row("TST005").getByText(/Magasin « ZZZ » inconnu/).waitFor();
 await row("TST006").getByText(/illisible ou négatif/).waitFor();
-await p.getByText("4 à créer").waitFor();
-step("vérification : doublon, magasin inconnu et quantité négative signalés ; colonnes MicroMaint reconnues");
+await p.getByText("5 à créer").waitFor();
+await p.getByText(/Magasin/).first().waitFor(); // colonne MicroMaint « Magasin » ignorée : un seul stock
+step("vérification : doublon et quantité négative signalés ; colonnes MicroMaint reconnues, colonne Magasin ignorée");
 
-await p.getByRole("button", { name: /^Importer 4 ligne/ }).click();
-await p.getByText("Import terminé : 4 pièce(s) créée(s)").waitFor();
+await p.getByRole("button", { name: /^Importer 5 ligne/ }).click();
+await p.getByText("Import terminé : 5 pièce(s) créée(s)").waitFor();
 await p.goto(BASE + "/pieces?q=TST");
 await p.waitForLoadState("networkidle");
 await row("TST001").getByText("6 u").waitFor();

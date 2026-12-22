@@ -95,7 +95,7 @@ export function ImportPanel({ kind }: { kind: ImportKind }) {
             la feuille « Mode d&apos;emploi » décrit chaque colonne.
             {kind === "historique" && " Importez d'abord les équipements : chaque bon doit désigner un équipement existant."}
             {kind === "plans" && " Importez d'abord les équipements : chaque plan désigne un équipement existant. Les plans actifs déjà échus créent leur bon de travail dès l'import."}
-            {kind === "pieces" && " Créez d'abord vos magasins (Pièces › Magasins) : la quantité en stock est enregistrée dans le magasin indiqué."}
+            {kind === "pieces" && " La quantité indiquée devient le stock de la pièce (une correction est enregistrée si elle change)."}
           </p>
           <Button asChild variant="secondary" className="shrink-0">
             <a href={`/api/import/modele?type=${kind}`} download>

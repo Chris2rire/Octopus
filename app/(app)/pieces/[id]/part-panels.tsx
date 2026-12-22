@@ -16,23 +16,51 @@ import { Dialog } from "@/components/ui/overlays";
 import { useToast } from "@/components/ui/toast";
 import { linkEquipmentAction, stockSettingsAction, unlinkEquipmentAction } from "../actions";
 
-/* ---------- Stock par magasin ---------- */
+/* ---------- Stock (un par site) ---------- */
+
+function stateOf(l: PartStockLine) {
+  const below = l.minQuantity > 0 && l.quantity <= l.minQuantity;
+  return { below, label: below ? (l.quantity === 0 ? "Rupture" : "Sous le seuil") : "OK" };
+}
+
+function StateBadge({ l }: { l: PartStockLine }) {
+  const st = stateOf(l);
+  return st.below ? <Badge tone={l.quantity === 0 ? "danger" : "warning"} dot>{st.label}</Badge> : <Badge tone="success" dot>OK</Badge>;
+}
 
 export function StockTable({ partId, unit, lines, canUpdate }: { partId: string; unit: string; lines: PartStockLine[]; canUpdate: boolean }) {
   const [editing, setEditing] = React.useState<PartStockLine | null>(null);
-  const multiSite = new Set(lines.map((l) => l.siteName)).size > 1;
+  const one = lines.length === 1 ? lines[0] : null;
   return (
-    <Card title="Stock par magasin">
+    <Card
+      title="Stock et rangement"
+      actions={one && canUpdate ? <Button size="sm" variant="secondary" onClick={() => setEditing(one)}><Settings2 /> Régler</Button> : undefined}
+    >
       {lines.length === 0 ? (
-        <p className="text-base text-muted">Aucun magasin actif. Créez-en un dans Pièces › Magasins.</p>
+        <p className="text-base text-muted">Aucun site accessible.</p>
+      ) : one ? (
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-5">
+          {[
+            { label: "En stock", value: <span className={cn("font-semibold", stateOf(one).below && "text-danger")}>{fmtQty(one.quantity)} {unit}</span> },
+            { label: "Seuil minimum", value: one.minQuantity ? `${fmtQty(one.minQuantity)} ${unit}` : "—" },
+            { label: "À recommander", value: one.reorderQuantity ? `${fmtQty(one.reorderQuantity)} ${unit}` : "—" },
+            { label: "Emplacement", value: one.bin ?? "—" },
+            { label: "État", value: <StateBadge l={one} /> },
+          ].map((x) => (
+            <div key={x.label}>
+              <dt className="text-sm text-muted">{x.label}</dt>
+              <dd className="mt-0.5">{x.value}</dd>
+            </div>
+          ))}
+        </dl>
       ) : (
         <div className="-m-4">
           <GridTable
-            caption="Stock de la pièce dans chaque magasin"
+            caption="Stock de la pièce sur chaque site"
             bare
             minWidth="560px"
             columns={[
-              { key: "store", label: "Magasin", className: "" },
+              { key: "site", label: "Site" },
               { key: "bin", label: "Emplacement" },
               { key: "qty", label: "Stock", align: "right", type: "number" },
               { key: "min", label: "Seuil mini", align: "right", type: "number" },
@@ -40,44 +68,28 @@ export function StockTable({ partId, unit, lines, canUpdate }: { partId: string;
               { key: "state", label: "État" },
               ...(canUpdate ? [{ key: "actions", label: "Réglages", sortable: false, filterable: false }] : []),
             ]}
-            rows={lines.map((l) => {
-              const below = l.minQuantity > 0 && l.quantity <= l.minQuantity;
-              const state = below ? (l.quantity === 0 ? "Rupture" : "Sous le seuil") : !l.tracked ? "Pas suivi ici" : "OK";
-              return {
-                key: l.storeId,
-                cells: {
-                  store: (
-                    <>
-                      <span className="font-mono text-sm">{l.storeCode}</span> {l.storeName}
-                      {multiSite && <span className="block text-xs text-muted">{l.siteName}</span>}
-                    </>
-                  ),
-                  bin: l.bin ?? undefined,
-                  qty: <span className={cn("font-medium", below && "text-danger")}>{fmtQty(l.quantity)} {unit}</span>,
-                  min: l.minQuantity ? fmtQty(l.minQuantity) : undefined,
-                  reorder: l.reorderQuantity ? fmtQty(l.reorderQuantity) : undefined,
-                  state: below ? (
-                    <Badge tone={l.quantity === 0 ? "danger" : "warning"} dot>{state}</Badge>
-                  ) : !l.tracked ? (
-                    <span className="text-sm text-muted">{state}</span>
-                  ) : (
-                    <Badge tone="success" dot>OK</Badge>
-                  ),
-                  actions: <IconButton label={`Régler le stock de ${l.storeCode}`} icon={<Settings2 />} size="sm" onClick={() => setEditing(l)} />,
-                },
-                sort: { store: l.storeCode, bin: l.bin, qty: l.quantity, min: l.minQuantity || null, reorder: l.reorderQuantity || null, state },
-                text: { store: `${l.storeCode} ${l.storeName} ${l.siteName}` },
-              };
-            })}
+            rows={lines.map((l) => ({
+              key: l.storeId,
+              cells: {
+                site: l.siteName,
+                bin: l.bin ?? undefined,
+                qty: <span className={cn("font-medium", stateOf(l).below && "text-danger")}>{fmtQty(l.quantity)} {unit}</span>,
+                min: l.minQuantity ? fmtQty(l.minQuantity) : undefined,
+                reorder: l.reorderQuantity ? fmtQty(l.reorderQuantity) : undefined,
+                state: <StateBadge l={l} />,
+                actions: <IconButton label={`Régler le stock de ${l.siteName}`} icon={<Settings2 />} size="sm" onClick={() => setEditing(l)} />,
+              },
+              sort: { site: l.siteName, bin: l.bin, qty: l.quantity, min: l.minQuantity || null, reorder: l.reorderQuantity || null, state: stateOf(l).label },
+            }))}
           />
         </div>
       )}
-      {editing && <SettingsDialog partId={partId} unit={unit} line={editing} onClose={() => setEditing(null)} />}
+      {editing && <SettingsDialog partId={partId} unit={unit} line={editing} multiSite={lines.length > 1} onClose={() => setEditing(null)} />}
     </Card>
   );
 }
 
-function SettingsDialog({ partId, unit, line, onClose }: { partId: string; unit: string; line: PartStockLine; onClose: () => void }) {
+function SettingsDialog({ partId, unit, line, multiSite, onClose }: { partId: string; unit: string; line: PartStockLine; multiSite: boolean; onClose: () => void }) {
   const toast = useToast();
   const [busy, setBusy] = React.useState(false);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
@@ -90,7 +102,7 @@ function SettingsDialog({ partId, unit, line, onClose }: { partId: string; unit:
     const r = await stockSettingsAction(partId, { ...f, storeId: line.storeId });
     setBusy(false);
     if (r.ok) {
-      toast({ kind: "success", title: `Réglages du magasin ${line.storeCode} enregistrés` });
+      toast({ kind: "success", title: "Réglages du stock enregistrés" });
       onClose();
     } else {
       setErrors(r.errors ?? {});
@@ -103,7 +115,7 @@ function SettingsDialog({ partId, unit, line, onClose }: { partId: string; unit:
       onOpenChange={(o) => !o && onClose()}
       busy={busy}
       size="sm"
-      title={`Réglages — ${line.storeCode} ${line.storeName}`}
+      title={multiSite ? `Réglages du stock — ${line.siteName}` : "Réglages du stock"}
       description="Ces réglages ne changent pas la quantité en stock : utilisez un mouvement pour cela."
       footer={
         <>
@@ -214,6 +226,7 @@ const kindTone: Record<string, "success" | "accent" | "warning" | "neutral" | "i
 
 export function MovementList({ movements, showPart, storageKey }: { movements: Movement[]; showPart?: boolean; storageKey?: string }) {
   if (movements.length === 0) return <p className="text-base text-muted">Aucun mouvement.</p>;
+  const multiSite = new Set(movements.map((m) => m.siteName)).size > 1;
   const kindText = (m: Movement) => (m.kind === "out" && m.workOrderId ? "Consommation" : m.kind === "return" && m.workOrderId ? "Remise en stock" : movementKindLabel[m.kind]);
   return (
     <div className="-m-4">
@@ -226,7 +239,7 @@ export function MovementList({ movements, showPart, storageKey }: { movements: M
           { key: "at", label: "Date", type: "date", className: "whitespace-nowrap text-sm tabular" },
           { key: "kind", label: "Type" },
           ...(showPart ? [{ key: "part", label: "Pièce", className: "" }] : []),
-          { key: "store", label: "Magasin", className: "whitespace-nowrap font-mono text-sm" },
+          ...(multiSite ? [{ key: "site", label: "Site" }] : []),
           { key: "qty", label: "Quantité", align: "right" as const, type: "number" as const },
           { key: "cost", label: "Coût unitaire", align: "right" as const, type: "number" as const, className: "whitespace-nowrap text-sm" },
           { key: "ref", label: "Bon / commentaire", className: "max-w-64 text-sm" },
@@ -242,7 +255,7 @@ export function MovementList({ movements, showPart, storageKey }: { movements: M
                 <span className="font-mono text-sm">{m.partReference}</span> <span className="text-sm">{m.partName}</span>
               </Link>
             ),
-            store: m.storeCode,
+            site: m.siteName,
             qty: <span className={cn("font-medium", m.quantity < 0 ? "text-danger" : "text-success")}>{m.quantity > 0 ? "+" : "−"}{fmtQty(Math.abs(m.quantity))} {m.unit}</span>,
             cost: fmtMoney(Math.round(m.unitCostCents)),
             ref: m.workOrderId || m.comment ? (
@@ -255,7 +268,7 @@ export function MovementList({ movements, showPart, storageKey }: { movements: M
             user: m.user ?? undefined,
           },
           sort: {
-            at: new Date(m.movedAt).toISOString(), kind: kindText(m), part: m.partReference, store: m.storeCode, qty: m.quantity,
+            at: new Date(m.movedAt).toISOString(), kind: kindText(m), part: m.partReference, site: m.siteName, qty: m.quantity,
             cost: m.unitCostCents / 100, ref: [m.workOrderNumber, m.comment].filter(Boolean).join(" "), user: m.user,
           },
           text: { at: fmtDateTime(m.movedAt), part: `${m.partReference} ${m.partName}` },

@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { hash, verify } from "@node-rs/argon2";
 import { sql } from "../db";
+import { siteStoreId } from "./stock";
 import type { CurrentUser } from "../auth";
 
 /* ---------------- Utilisateurs ---------------- */
@@ -115,7 +116,10 @@ export async function saveSite(input: z.infer<typeof siteSchema>, id?: string): 
   const [dup] = await sql`select id from sites where lower(code) = lower(${input.code}) and id is distinct from ${id ?? null}`;
   if (dup) return { error: { code: "Ce code existe déjà." } };
   if (id) await sql`update sites set code = ${input.code}, name = ${input.name} where id = ${id}`;
-  else await sql`insert into sites (code, name) values (${input.code}, ${input.name})`;
+  else {
+    const [s] = await sql<{ id: string }[]>`insert into sites (code, name) values (${input.code}, ${input.name}) returning id`;
+    await siteStoreId(sql, s.id); // chaque site a son stock de pièces
+  }
   return { ok: true };
 }
 

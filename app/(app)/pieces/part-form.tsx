@@ -18,12 +18,13 @@ const units = ["u", "m", "L", "kg", "lot", "boîte", "rouleau", "paire"];
 export function PartForm({
   id,
   initial,
-  stores,
+  sites,
   families,
 }: {
   id: string | null;
   initial: PartFormValues;
-  stores: { id: string; code: string; name: string; siteName: string }[];
+  /** Sites où le stock peut être enregistré (le choix n'apparaît que s'il y en a plusieurs). */
+  sites: { id: string; name: string }[];
   families: string[];
 }) {
   const [state, onSubmit, pending] = useFormAction<FormState>((s, f) => savePartAction(id, s, f), {});
@@ -33,7 +34,6 @@ export function PartForm({
   const bool = (k: keyof PartFormValues) => (Object.keys(v).length ? v[k] === "on" : (initial[k] as boolean));
   const [stocked, setStocked] = React.useState(initial.isStocked);
   const [unit, setUnit] = React.useState(initial.unit || "u");
-  const multiSite = new Set(stores.map((s) => s.siteName)).size > 1;
 
   return (
     <form onSubmit={onSubmit} noValidate className="flex max-w-3xl flex-col gap-5">
@@ -83,14 +83,13 @@ export function PartForm({
         <Card title="Stock de départ">
           <p className="-mt-1 mb-4 text-sm text-muted">Facultatif : vous pourrez aussi le faire plus tard depuis la fiche de la pièce.</p>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="Magasin" error={e.storeId}>
-              <NativeSelect
-                name="storeId"
-                defaultValue={str("storeId", stores.length === 1 ? stores[0].id : "")}
-                placeholder="Choisir…"
-                options={stores.map((s) => ({ value: s.id, label: `${s.code} — ${s.name}${multiSite ? ` (${s.siteName})` : ""}` }))}
-              />
-            </Field>
+            {sites.length > 1 ? (
+              <Field label="Site" error={e.siteId}>
+                <NativeSelect name="siteId" defaultValue={str("siteId")} placeholder="Choisir…" options={sites.map((s) => ({ value: s.id, label: s.name }))} />
+              </Field>
+            ) : (
+              sites[0] && <input type="hidden" name="siteId" value={sites[0].id} />
+            )}
             <Field label="Emplacement de rangement" error={e.bin} help="Allée, étagère, tiroir…">
               <Input name="bin" defaultValue={str("bin")} maxLength={40} />
             </Field>

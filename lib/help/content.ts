@@ -31,7 +31,7 @@ export const TOPICS: HelpTopic[] = [
             ["Bons de travail (BT)", "Le travail à faire et ce qui a été fait : description, intervenant, temps passés, pièces consommées, compte rendu. Un BT clôturé rejoint l'historique de l'équipement."],
             ["Planning", "La répartition des BT entre les intervenants, jour par jour, en tenant compte des absences."],
             ["Préventif", "Les plans d'entretien (« graissage tous les mois », « vidange toutes les 500 h ») : Octopus crée tout seul le BT à l'échéance."],
-            ["Pièces", "Le stock de pièces détachées par magasin, avec seuils d'alerte. Consommer une pièce sur un BT la sort du stock."],
+            ["Pièces", "Le stock de pièces détachées, avec emplacement de rangement et seuils d'alerte. Consommer une pièce sur un BT la sort du stock."],
           ] },
         ],
       },
@@ -123,8 +123,8 @@ export const TOPICS: HelpTopic[] = [
         title: "Vous êtes magasinier",
         blocks: [
           { list: [
-            "Écran Pièces : le stock de chaque pièce par magasin, les pièces sous le seuil apparaissent en alerte.",
-            "Enregistrez les entrées (réceptions), les transferts entre magasins et les corrections d'inventaire.",
+            "Écran Pièces : le stock et l'emplacement de rangement de chaque pièce ; les pièces sous le seuil apparaissent en alerte.",
+            "Enregistrez les entrées (réceptions) et les corrections d'inventaire.",
             "L'écran Mouvements est le journal de tout ce qui entre et sort, y compris les consommations sur les BT.",
           ] },
         ],
@@ -232,13 +232,13 @@ export const TOPICS: HelpTopic[] = [
     id: "stock-guide",
     title: "Le stock de pièces expliqué",
     kind: "guide",
-    summary: "Magasins, seuils, mouvements et valorisation du stock.",
+    summary: "Stock, emplacements, seuils, mouvements et valorisation.",
     sections: [
       {
         title: "Les notions",
         blocks: [
           { defs: [
-            ["Magasin", "Un lieu de stockage : magasin central, armoire d'atelier, réserve… Une pièce peut être stockée dans plusieurs magasins."],
+            ["Stock", "Chaque pièce a un seul stock (un par site si vous en avez plusieurs) et un emplacement de rangement : allée, étagère, tiroir."],
             ["Seuil minimum", "En dessous, la pièce passe « Sous le seuil » (alerte) ; à zéro, elle est « En rupture »."],
             ["Quantité à recommander", "La quantité conseillée lors d'une commande."],
             ["Prix moyen (CMUP)", "Le coût moyen pondéré, recalculé à chaque entrée. C'est lui qui valorise le stock et les pièces consommées sur les BT."],
@@ -253,14 +253,13 @@ export const TOPICS: HelpTopic[] = [
             ["Entrée", "Une réception : la quantité augmente et le prix moyen est recalculé."],
             ["Sortie", "Une consommation sur un BT (ou hors BT)."],
             ["Retour", "Une pièce non utilisée remise en stock depuis un BT."],
-            ["Transfert", "Le passage d'un magasin à un autre."],
             ["Correction", "Un ajustement après comptage ; un commentaire est obligatoire."],
           ] },
-          { warn: "Le stock ne peut jamais devenir négatif : Octopus refuse une sortie supérieure à la quantité disponible dans le magasin choisi." },
+          { warn: "Le stock ne peut jamais devenir négatif : Octopus refuse une sortie supérieure à la quantité disponible." },
         ],
       },
     ],
-    related: ["pieces", "mouvements", "magasins"],
+    related: ["pieces", "mouvements"],
   },
   {
     id: "profils",
@@ -275,7 +274,7 @@ export const TOPICS: HelpTopic[] = [
             ["Administrateur", "Tout, y compris le paramétrage, les imports et les tâches planifiées."],
             ["Responsable maintenance", "Équipements, demandes (validation), bons de travail, préventif, planning, intervenants ; consultation du stock et des indicateurs."],
             ["Technicien", "Ses bons de travail (temps, pièces, compte rendu), relevés de compteurs, consommation de pièces ; consultation des équipements et du préventif."],
-            ["Magasinier", "Pièces, magasins et mouvements de stock ; consultation des équipements et des BT."],
+            ["Magasinier", "Pièces et mouvements de stock ; consultation des équipements et des BT."],
             ["Demandeur", "Créer des demandes et suivre les siennes."],
           ] },
           { p: "Un utilisateur peut être limité à un ou plusieurs sites : il ne voit alors que les équipements, demandes et BT de ces sites." },
@@ -354,7 +353,6 @@ export const TOPICS: HelpTopic[] = [
             "Paramétrage › Familles : les types d'équipements.",
             "Paramétrage › Utilisateurs : un compte par personne, avec son profil et ses sites.",
             "Intervenants : vérifiez l'équipe, le coût horaire et la capacité par jour de chaque technicien.",
-            "Pièces › Magasins : vos lieux de stockage.",
             "Import : les équipements, puis les pièces et le stock, puis les plans préventifs, puis l'historique des BT.",
             "Paramétrage › Éditions : le logo de l'entreprise pour les impressions.",
             "Tâches planifiées : vérifiez que la création des BT préventifs est active.",
@@ -603,7 +601,7 @@ export const TOPICS: HelpTopic[] = [
         title: "Pièces",
         blocks: [
           { list: [
-            "« Consommer une pièce » la sort du stock du magasin choisi et l'impute au BT.",
+            "« Consommer une pièce » la sort du stock et l'impute au BT.",
             "« Remettre en stock » rend une pièce non utilisée.",
             "Pour un préventif, les pièces prévues par le plan sont proposées en tête.",
           ] },
@@ -850,7 +848,7 @@ export const TOPICS: HelpTopic[] = [
     title: "Pièces",
     kind: "ecran",
     area: "Stock et achats",
-    summary: "Le catalogue des pièces et leur stock par magasin.",
+    summary: "Le catalogue des pièces, leur stock et leur emplacement.",
     routes: ["/pieces", "/pieces/*"],
     module: "stock",
     sections: [
@@ -858,9 +856,8 @@ export const TOPICS: HelpTopic[] = [
         title: "La liste",
         blocks: [
           { list: [
-            "Le stock total, l'état (En stock, Sous le seuil, Rupture) et la valeur de chaque pièce.",
-            "Filtres par famille et magasin, et filtres rapides : Sous le seuil (ce qu'il faut recommander), En rupture, Critiques, Désactivés.",
-            "« Magasins » gère les lieux de stockage.",
+            "Le stock, l'emplacement de rangement, l'état (En stock, Sous le seuil, Rupture) et le coût moyen de chaque pièce.",
+            "Filtre par famille, et filtres rapides : Sous le seuil (ce qu'il faut recommander), En rupture, Critiques, Désactivés.",
           ] },
         ],
       },
@@ -868,31 +865,15 @@ export const TOPICS: HelpTopic[] = [
         title: "La fiche d'une pièce",
         blocks: [
           { list: [
-            "Le stock par magasin, avec seuil, quantité à recommander et emplacement de rangement.",
-            "Les boutons de mouvement : entrée, sortie, transfert, correction.",
+            "Le stock, le seuil minimum, la quantité à recommander et l'emplacement de rangement ; « Régler » modifie les trois derniers.",
+            "Le bouton « Mouvement » : entrée, sortie, retour, correction.",
             "Les équipements sur lesquels la pièce se monte et ses derniers mouvements.",
           ] },
           { tip: "Une pièce « non gérée en stock » (consommable de faible valeur) peut être imputée sur un BT sans suivi de quantité." },
         ],
       },
     ],
-    related: ["stock-guide", "mouvements", "magasins"],
-  },
-  {
-    id: "magasins",
-    title: "Magasins",
-    kind: "ecran",
-    area: "Stock et achats",
-    summary: "Les lieux où sont rangées les pièces.",
-    routes: ["/parametres/magasins"],
-    module: "stock",
-    sections: [
-      {
-        title: "Gérer les magasins",
-        blocks: [{ p: "Créez un magasin par lieu de stockage (magasin central, armoire d'atelier, réserve d'un site). Un magasin désactivé n'est plus proposé mais garde son historique." }],
-      },
-    ],
-    related: ["pieces"],
+    related: ["stock-guide", "mouvements"],
   },
   {
     id: "mouvements",
@@ -906,7 +887,7 @@ export const TOPICS: HelpTopic[] = [
       {
         title: "Lire le journal",
         blocks: [
-          { p: "Chaque ligne est un mouvement : date, pièce, magasin, type, quantité, coût, BT éventuel et auteur. Filtrez par type, magasin, pièce ou période (du… au…)." },
+          { p: "Chaque ligne est un mouvement : date, pièce, type, quantité, coût, BT éventuel et auteur. Filtrez par type, pièce ou période (du… au…). Les anciens transferts entre magasins restent visibles dans l'historique." },
           { p: "Un mouvement ne se supprime pas : pour corriger une erreur, faites un mouvement inverse ou une correction." },
         ],
       },

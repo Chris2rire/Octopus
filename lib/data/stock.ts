@@ -1,69 +1,37 @@
 import "server-only";
+import type postgres from "postgres";
 import { z } from "zod";
 import { sql } from "../db";
 import { can, visibleSites, type CurrentUser } from "../auth";
 import type { PickerPart } from "@/components/part-picker";
 
 /*
- * Stock : magasins, articles, stock par magasin, mouvements.
+ * Stock : pièces, stock, mouvements. Il n'y a pas de magasins : un seul stock par site
+ * (techniquement, une ligne de « stores » par site, créée à la demande et invisible dans l'interface).
  * Règles :
- *  - le stock d'un magasin ne devient jamais négatif (contrôle ici + contrainte en base) ;
+ *  - le stock ne devient jamais négatif (contrôle ici + contrainte en base) ;
  *  - chaque mouvement verrouille l'article puis la ligne de stock (select … for update) ;
  *  - valorisation au coût moyen unitaire pondéré (CMUP), recalculé à chaque entrée ;
- *  - entrées, transferts et corrections : droit stock « update » (magasinier, admin) ;
+ *  - entrées et corrections : droit stock « update » (magasinier, admin) ;
  *    sorties et retours : droit stock « create » (techniciens compris).
  * Les quantités sont des numeric(14,3) en base, lues en float8.
  */
 
-/* ---------------- Magasins ---------------- */
+/* ---------------- Stock du site ---------------- */
 
-export type Store = {
-  id: string; siteId: string; siteName: string; code: string; name: string; active: boolean;
-  partCount: number; valueCents: number; alertCount: number;
-};
+type Tx = postgres.Sql | postgres.TransactionSql;
 
-export async function listStores(user: CurrentUser, opts: { all?: boolean } = {}) {
-  const sites = visibleSites(user);
-  return sql<Store[]>`
-    select st.id, st.site_id, s.name as site_name, st.code, st.name, st.active,
-           (select count(*)::int from part_stock ps where ps.store_id = st.id and ps.quantity > 0) as part_count,
-           (select coalesce(sum(ps.quantity * p.avg_cost_cents), 0)::float8 from part_stock ps join parts p on p.id = ps.part_id where ps.store_id = st.id) as value_cents,
-           (select count(*)::int from part_stock ps join parts p on p.id = ps.part_id
-             where ps.store_id = st.id and p.active and p.is_stocked and ps.min_quantity > 0 and ps.quantity <= ps.min_quantity) as alert_count
-    from stores st join sites s on s.id = st.site_id
-    where (${sites}::uuid[] is null or st.site_id = any(${sites}::uuid[])) and (${opts.all ?? false} or st.active)
-    order by st.active desc, s.name, st.code`;
+/** Crée le stock des sites qui n'en ont pas encore (site ajouté hors de l'application). */
+async function ensureStores() {
+  await sql`insert into stores (site_id, code, name) select s.id, 'STOCK', 'Stock' from sites s
+            where not exists (select 1 from stores st where st.site_id = s.id) on conflict (site_id) do nothing`;
 }
 
-export const storeSchema = z.object({
-  siteId: z.string().uuid("Choisissez un site."),
-  code: z.string().trim().min(1, "Le code est obligatoire.").max(20, "20 caractères au maximum.").regex(/^[A-Za-z0-9._\-/]+$/, "Lettres, chiffres et . _ - / uniquement."),
-  name: z.string().trim().min(2, "Indiquez le nom.").max(80),
-  active: z.boolean().default(true),
-});
-
-export async function saveStore(user: CurrentUser, id: string | null, input: z.infer<typeof storeSchema>): Promise<{ id: string } | { error: string; field?: string }> {
-  const sites = visibleSites(user);
-  if (sites && !sites.includes(input.siteId)) return { error: "Vous n'avez pas accès à ce site.", field: "siteId" };
-  const code = input.code.toUpperCase();
-  const [dup] = await sql`select 1 from stores where site_id = ${input.siteId} and upper(code) = ${code} and id is distinct from ${id}::uuid`;
-  if (dup) return { error: "Ce code est déjà utilisé sur ce site.", field: "code" };
-  if (!id) {
-    const [s] = await sql<{ id: string }[]>`insert into stores (site_id, code, name, active) values (${input.siteId}, ${code}, ${input.name}, true) returning id`;
-    return { id: s.id };
-  }
-  const [cur] = await sql<{ siteId: string }[]>`select site_id from stores where id = ${id} and (${sites}::uuid[] is null or site_id = any(${sites}::uuid[]))`;
-  if (!cur) return { error: "Magasin introuvable." };
-  if (cur.siteId !== input.siteId) {
-    const [used] = await sql`select 1 from stock_movements where store_id = ${id} limit 1`;
-    if (used) return { error: "Ce magasin a déjà des mouvements : il ne peut plus changer de site.", field: "siteId" };
-  }
-  if (!input.active) {
-    const [left] = await sql<{ n: number }[]>`select count(*)::int as n from part_stock where store_id = ${id} and quantity > 0`;
-    if (left.n > 0) return { error: `Ce magasin contient encore ${left.n} pièce(s) en stock : transférez-les avant de le désactiver.`, field: "active" };
-  }
-  await sql`update stores set site_id = ${input.siteId}, code = ${code}, name = ${input.name}, active = ${input.active}, updated_at = now() where id = ${id}`;
-  return { id };
+/** Le stock d'un site (créé au premier besoin). */
+export async function siteStoreId(tx: Tx, siteId: string): Promise<string> {
+  await tx`insert into stores (site_id, code, name) values (${siteId}, 'STOCK', 'Stock') on conflict (site_id) do nothing`;
+  const [s] = await tx<{ id: string }[]>`select id from stores where site_id = ${siteId}`;
+  return s.id;
 }
 
 /* ---------------- Articles ---------------- */
@@ -72,7 +40,9 @@ export type StockLevel = "ok" | "low" | "out" | "none";
 
 export type PartRow = {
   id: string; reference: string; name: string; family: string | null; unit: string; isCritical: boolean; isStocked: boolean; active: boolean;
-  avgCostCents: number; totalQty: number; level: StockLevel; stores: { code: string; qty: number; bin: string | null }[];
+  avgCostCents: number; totalQty: number; level: StockLevel;
+  /** Stock de chaque site visible (un seul en général) : quantité et emplacement de rangement. */
+  stores: { code: string; site: string; qty: number; bin: string | null }[];
 };
 
 const levelSql = sql`
@@ -84,7 +54,7 @@ const levelSql = sql`
 
 export async function listParts(
   user: CurrentUser,
-  f: { q?: string; store?: string; family?: string; alert?: "seuil" | "rupture"; critical?: boolean; inactive?: boolean } = {},
+  f: { q?: string; family?: string; alert?: "seuil" | "rupture"; critical?: boolean; inactive?: boolean } = {},
 ) {
   const sites = visibleSites(user);
   const q = f.q?.trim() ? `%${f.q.trim()}%` : null;
@@ -92,19 +62,18 @@ export async function listParts(
     select p.id, p.reference, p.name, p.family, p.unit, p.is_critical, p.is_stocked, p.active, p.avg_cost_cents::float8 as avg_cost_cents,
            coalesce(sum(ps.quantity), 0)::float8 as total_qty,
            ${levelSql} as level,
-           coalesce(json_agg(json_build_object('code', st.code, 'qty', ps.quantity::float8, 'bin', ps.bin) order by st.code)
+           coalesce(json_agg(json_build_object('code', st.code, 'site', si.name, 'qty', ps.quantity::float8, 'bin', ps.bin) order by si.name)
                     filter (where ps.store_id is not null), '[]') as stores
     from parts p
     left join part_stock ps on ps.part_id = p.id
       and ps.store_id in (select id from stores where (${sites}::uuid[] is null or site_id = any(${sites}::uuid[])))
-      and (${f.store ?? null}::uuid is null or ps.store_id = ${f.store ?? null}::uuid)
     left join stores st on st.id = ps.store_id
+    left join sites si on si.id = st.site_id
     where (${f.inactive ?? false} or p.active)
       and (${q}::text is null or p.reference ilike ${q} or p.name ilike ${q} or p.barcode = ${f.q?.trim() ?? ""}
            or exists (select 1 from part_suppliers x where x.part_id = p.id and x.supplier_ref ilike ${q}))
       and (${f.critical ?? false} = false or p.is_critical)
       and (${f.family?.trim() || null}::text is null or lower(p.family) = lower(${f.family?.trim() || null}))
-      and (${f.store ?? null}::uuid is null or ps.store_id is not null)
     group by p.id
     order by p.reference
     limit 1000`;
@@ -128,7 +97,7 @@ export type PartStockLine = {
 };
 export type Movement = {
   id: string; kind: MovementKind; quantity: number; unitCostCents: number; movedAt: Date; comment: string | null;
-  storeCode: string; partId: string; partReference: string; partName: string; unit: string;
+  storeCode: string; siteName: string; partId: string; partReference: string; partName: string; unit: string;
   workOrderId: string | null; workOrderNumber: string | null; user: string | null; transferGroup: string | null;
 };
 export type MovementKind = "in" | "out" | "transfer_in" | "transfer_out" | "adjustment" | "return";
@@ -144,7 +113,7 @@ export type PartDetail = {
 
 const movementColumns = sql`
   m.id, m.kind, m.quantity::float8 as quantity, m.unit_cost_cents::float8 as unit_cost_cents, m.moved_at, m.comment,
-  st.code as store_code, p.id as part_id, p.reference as part_reference, p.name as part_name, p.unit,
+  st.code as store_code, (select name from sites where id = st.site_id) as site_name, p.id as part_id, p.reference as part_reference, p.name as part_name, p.unit,
   m.work_order_id, w.number as work_order_number, u.full_name as user, m.transfer_group`;
 
 export async function getPart(user: CurrentUser, id: string): Promise<PartDetail | null> {
@@ -154,6 +123,7 @@ export async function getPart(user: CurrentUser, id: string): Promise<PartDetail
     select id, reference, name, family, unit, barcode, is_critical, is_stocked, active, avg_cost_cents::float8 as avg_cost_cents, updated_at
     from parts where id = ${id}`;
   if (!p) return null;
+  await ensureStores();
   const [stock, movements, equipment, suppliers, [cons]] = await Promise.all([
     sql<PartStockLine[]>`
       select st.id as store_id, st.code as store_code, st.name as store_name, s.name as site_name, st.active as store_active,
@@ -199,9 +169,9 @@ export const partSchema = z.object({
   isCritical: z.boolean(),
   isStocked: z.boolean(),
   active: z.boolean(),
-  /** Création uniquement : premier magasin, seuil et stock initial. */
+  /** Création uniquement : site du stock, seuil et stock initial. */
   initial: z
-    .object({ storeId: z.string().uuid(), quantity: qty, unitCostCents: money, minQuantity: qty, reorderQuantity: qty, bin: z.string().trim().max(40).optional() })
+    .object({ siteId: z.string().uuid(), quantity: qty, unitCostCents: money, minQuantity: qty, reorderQuantity: qty, bin: z.string().trim().max(40).optional() })
     .optional(),
 });
 
@@ -227,7 +197,7 @@ export async function savePart(user: CurrentUser, id: string | null, input: z.in
     return { id };
   }
   const init = input.isStocked ? input.initial : undefined;
-  if (init && !(await storeVisible(user, init.storeId))) return { error: "Magasin introuvable.", field: "storeId" };
+  if (init && !siteVisible(user, init.siteId)) return { error: "Site introuvable.", field: "siteId" };
   return sql.begin(async (tx) => {
     const [p] = await tx<{ id: string }[]>`
       insert into parts (reference, name, family, unit, barcode, is_critical, is_stocked, active, avg_cost_cents)
@@ -235,11 +205,12 @@ export async function savePart(user: CurrentUser, id: string | null, input: z.in
               ${init ? Math.round(init.unitCostCents) : 0})
       returning id`;
     if (init) {
+      const storeId = await siteStoreId(tx, init.siteId);
       await tx`insert into part_stock (part_id, store_id, quantity, bin, min_quantity, reorder_quantity)
-               values (${p.id}, ${init.storeId}, ${init.quantity}, ${init.bin || null}, ${init.minQuantity}, ${init.reorderQuantity})`;
+               values (${p.id}, ${storeId}, ${init.quantity}, ${init.bin || null}, ${init.minQuantity}, ${init.reorderQuantity})`;
       if (init.quantity > 0) {
         await tx`insert into stock_movements (part_id, store_id, kind, quantity, unit_cost_cents, comment, moved_by)
-                 values (${p.id}, ${init.storeId}, 'in', ${init.quantity}, ${Math.round(init.unitCostCents)}, 'Stock initial', ${user.id})`;
+                 values (${p.id}, ${storeId}, 'in', ${init.quantity}, ${Math.round(init.unitCostCents)}, 'Stock initial', ${user.id})`;
       }
     }
     await tx`insert into audit_log (entity_type, entity_id, action, user_id) values ('part', ${p.id}, 'create', ${user.id})`;
@@ -255,7 +226,7 @@ export const stockSettingsSchema = z.object({
 });
 
 export async function saveStockSettings(user: CurrentUser, partId: string, input: z.infer<typeof stockSettingsSchema>) {
-  if (!(await storeVisible(user, input.storeId))) return { error: "Magasin introuvable." };
+  if (!(await storeVisible(user, input.storeId))) return { error: "Stock introuvable." };
   const [p] = await sql`select is_stocked from parts where id = ${partId}`;
   if (!p) return { error: "Pièce introuvable." };
   await sql`
@@ -303,11 +274,10 @@ export async function equipmentParts(user: CurrentUser, equipmentId: string) {
 /* ---------------- Mouvements ---------------- */
 
 export const movementSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("in"), partId: z.string().uuid("Choisissez une pièce."), storeId: z.string().uuid("Choisissez un magasin."), quantity: qty, unitCostCents: money.optional(), comment: z.string().trim().max(300).optional() }),
-  z.object({ kind: z.literal("out"), partId: z.string().uuid("Choisissez une pièce."), storeId: z.string().uuid("Choisissez un magasin."), quantity: qty, workOrderId: z.string().uuid().optional(), comment: z.string().trim().max(300).optional() }),
-  z.object({ kind: z.literal("return"), partId: z.string().uuid("Choisissez une pièce."), storeId: z.string().uuid("Choisissez un magasin."), quantity: qty, workOrderId: z.string().uuid().optional(), comment: z.string().trim().max(300).optional() }),
-  z.object({ kind: z.literal("transfer"), partId: z.string().uuid("Choisissez une pièce."), storeId: z.string().uuid("Choisissez le magasin de départ."), toStoreId: z.string().uuid("Choisissez le magasin d'arrivée."), quantity: qty, comment: z.string().trim().max(300).optional() }),
-  z.object({ kind: z.literal("adjustment"), partId: z.string().uuid("Choisissez une pièce."), storeId: z.string().uuid("Choisissez un magasin."), countedQuantity: qty, comment: z.string().trim().min(3, "Indiquez la raison de la correction.").max(300) }),
+  z.object({ kind: z.literal("in"), partId: z.string().uuid("Choisissez une pièce."), storeId: z.string().uuid("Choisissez le site."), quantity: qty, unitCostCents: money.optional(), comment: z.string().trim().max(300).optional() }),
+  z.object({ kind: z.literal("out"), partId: z.string().uuid("Choisissez une pièce."), storeId: z.string().uuid("Choisissez le site."), quantity: qty, workOrderId: z.string().uuid().optional(), comment: z.string().trim().max(300).optional() }),
+  z.object({ kind: z.literal("return"), partId: z.string().uuid("Choisissez une pièce."), storeId: z.string().uuid("Choisissez le site."), quantity: qty, workOrderId: z.string().uuid().optional(), comment: z.string().trim().max(300).optional() }),
+  z.object({ kind: z.literal("adjustment"), partId: z.string().uuid("Choisissez une pièce."), storeId: z.string().uuid("Choisissez le site."), countedQuantity: qty, comment: z.string().trim().min(3, "Indiquez la raison de la correction.").max(300) }),
 ]);
 export type MovementInput = z.infer<typeof movementSchema>;
 export type MovementResult =
@@ -336,10 +306,7 @@ export async function recordMovement(user: CurrentUser, input: MovementInput): P
       return s;
     };
     const store = await storeOf(input.storeId);
-    if (!store) return { error: "Magasin introuvable.", field: "storeId" };
-    if (!store.active && input.kind !== "out" && input.kind !== "transfer" && input.kind !== "adjustment") {
-      return { error: "Ce magasin est désactivé.", field: "storeId" };
-    }
+    if (!store) return { error: "Stock du site introuvable.", field: "storeId" };
     const lock = async (storeId: string) => {
       await tx`insert into part_stock (part_id, store_id) values (${input.partId}, ${storeId}) on conflict do nothing`;
       const [row] = await tx<{ quantity: number; minQuantity: number }[]>`
@@ -362,12 +329,12 @@ export async function recordMovement(user: CurrentUser, input: MovementInput): P
     if ("workOrderId" in input && input.workOrderId) {
       if (!wo) return { error: "Bon de travail introuvable.", field: "workOrderId" };
       if (wo.status === "closed" || wo.status === "cancelled") return { error: `Le bon de travail ${wo.number} est clôturé ou annulé : il ne peut plus recevoir de pièces.`, field: "workOrderId" };
-      if (wo.siteId !== store.siteId) return { error: "Le magasin choisi n'est pas sur le site du bon de travail.", field: "storeId" };
+      if (wo.siteId !== store.siteId) return { error: "La pièce doit être prise dans le stock du site du bon de travail.", field: "storeId" };
     }
 
-    const insert = (kind: MovementKind, storeId: string, q: number, cost: number, extra: { group?: string } = {}) => tx`
+    const insert = (kind: MovementKind, storeId: string, q: number, cost: number) => tx`
       insert into stock_movements (part_id, store_id, kind, quantity, unit_cost_cents, work_order_id, transfer_group, comment, moved_by)
-      values (${input.partId}, ${storeId}, ${kind}, ${q}, ${Math.round(cost)}, ${wo?.id ?? null}, ${extra.group ?? null},
+      values (${input.partId}, ${storeId}, ${kind}, ${q}, ${Math.round(cost)}, ${wo?.id ?? null}, null,
               ${input.comment || null}, ${user.id})`;
     // Coût des pièces du BT, recalculé à chaque sortie ou retour (figé à la clôture).
     const refreshWoCost = (_: unknown, woId: string) => tx`
@@ -392,7 +359,7 @@ export async function recordMovement(user: CurrentUser, input: MovementInput): P
       case "out": {
         const row = await lock(store.id);
         if (row.quantity < input.quantity) {
-          return { error: `Stock insuffisant : ${fmt(row.quantity)} ${part.unit} disponible(s) dans le magasin ${store.code}.`, field: "quantity" };
+          return { error: `Stock insuffisant : ${fmt(row.quantity)} ${part.unit} disponible(s).`, field: "quantity" };
         }
         await insert("out", store.id, -input.quantity, part.avgCostCents);
         await setQty(store.id, -input.quantity);
@@ -417,25 +384,6 @@ export async function recordMovement(user: CurrentUser, input: MovementInput): P
         if (wo) await refreshWoCost(tx, wo.id);
         return done(store.id, store.code);
       }
-      case "transfer": {
-        if (input.toStoreId === input.storeId) return { error: "Choisissez deux magasins différents.", field: "toStoreId" };
-        const to = await storeOf(input.toStoreId);
-        if (!to || !to.active) return { error: "Magasin d'arrivée introuvable ou désactivé.", field: "toStoreId" };
-        // Verrous toujours dans le même ordre pour éviter les interblocages.
-        const [first, second] = [store.id, to.id].sort();
-        const rows: Record<string, { quantity: number }> = {};
-        rows[first] = await lock(first);
-        rows[second] = await lock(second);
-        if (rows[store.id].quantity < input.quantity) {
-          return { error: `Stock insuffisant : ${fmt(rows[store.id].quantity)} ${part.unit} disponible(s) dans le magasin ${store.code}.`, field: "quantity" };
-        }
-        const [{ g }] = await tx<{ g: string }[]>`select gen_random_uuid() as g`;
-        await insert("transfer_out", store.id, -input.quantity, part.avgCostCents, { group: g });
-        await insert("transfer_in", to.id, input.quantity, part.avgCostCents, { group: g });
-        await setQty(store.id, -input.quantity);
-        await setQty(to.id, input.quantity);
-        return done(to.id, to.code);
-      }
       case "adjustment": {
         const row = await lock(store.id);
         const delta = Math.round((input.countedQuantity - row.quantity) * 1000) / 1000;
@@ -451,7 +399,7 @@ export async function recordMovement(user: CurrentUser, input: MovementInput): P
 
 export async function listMovements(
   user: CurrentUser,
-  f: { kind?: string; store?: string; part?: string; q?: string; from?: string; to?: string; limit?: number } = {},
+  f: { kind?: string; part?: string; q?: string; from?: string; to?: string; limit?: number } = {},
 ) {
   const sites = visibleSites(user);
   const kinds: Record<string, MovementKind[]> = {
@@ -466,7 +414,6 @@ export async function listMovements(
     left join work_orders w on w.id = m.work_order_id left join users u on u.id = m.moved_by
     where (${sites}::uuid[] is null or st.site_id = any(${sites}::uuid[]))
       and (${k}::text[] is null or m.kind = any(${k}::text[]))
-      and (${f.store ?? null}::uuid is null or m.store_id = ${f.store ?? null}::uuid)
       and (${f.part ?? null}::uuid is null or m.part_id = ${f.part ?? null}::uuid)
       and (${q}::text is null or p.reference ilike ${q} or p.name ilike ${q} or w.number ilike ${q})
       and (${f.from && day.test(f.from) ? f.from : null}::date is null or m.moved_at >= (${f.from && day.test(f.from) ? f.from : null}::date::timestamp at time zone 'Europe/Paris'))
@@ -504,7 +451,9 @@ export async function partsForPicker(user: CurrentUser, opts: { siteId?: string 
     group by p.id order by p.reference limit 5000`;
 }
 
+/** Le stock de chaque site visible (un par site), pour les formulaires de mouvement. */
 export async function storesFor(user: CurrentUser, opts: { siteId?: string } = {}) {
+  await ensureStores();
   const sites = visibleSites(user);
   return sql<{ id: string; code: string; name: string; siteId: string; siteName: string }[]>`
     select st.id, st.code, st.name, st.site_id, s.name as site_name from stores st join sites s on s.id = st.site_id
@@ -520,6 +469,11 @@ export async function openWorkOrdersFor(user: CurrentUser) {
     where status not in ('closed','cancelled') and (${sites}::uuid[] is null or site_id = any(${sites}::uuid[]))
     order by created_at desc limit 500`;
 }
+
+const siteVisible = (user: CurrentUser, siteId: string) => {
+  const sites = visibleSites(user);
+  return !sites || sites.includes(siteId);
+};
 
 async function storeVisible(user: CurrentUser, storeId: string) {
   const sites = visibleSites(user);

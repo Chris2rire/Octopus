@@ -22,9 +22,9 @@ const examples: Record<ImportKind, Record<string, string | number | Date>[]> = {
     { ref: "IP-76", equipment: "PMP-012", name: "Graissage des paliers", period: "Mensuel", next: new Date(Date.UTC(2027, 0, 4)), technician: "Karim Benali", hours: 0.5 },
   ],
   pieces: [
-    { reference: "ROU-6205-2RS", name: "Roulement à billes 6205-2RS", family: "Roulements", unit: "u", stocked: "X", store: "MAG", bin: "A-01-02", quantity: 12, min: 4, reorder: 10, cost: 8.4 },
-    { reference: "COUR-SPZ-1250", name: "Courroie trapézoïdale SPZ 1250", family: "Transmission", unit: "u", stocked: "X", critical: "X", store: "MAG", bin: "B-03-01", quantity: 1, min: 2, reorder: 4, cost: 18.9 },
-    { reference: "HUILE-ISO46", name: "Huile hydraulique ISO VG 46", family: "Lubrifiants", unit: "L", stocked: "X", store: "MAG", bin: "Local huiles", quantity: 60, min: 20, reorder: 60, cost: 5.2 },
+    { reference: "ROU-6205-2RS", name: "Roulement à billes 6205-2RS", family: "Roulements", unit: "u", stocked: "X", bin: "A-01-02", quantity: 12, min: 4, reorder: 10, cost: 8.4 },
+    { reference: "COUR-SPZ-1250", name: "Courroie trapézoïdale SPZ 1250", family: "Transmission", unit: "u", stocked: "X", critical: "X", bin: "B-03-01", quantity: 1, min: 2, reorder: 4, cost: 18.9 },
+    { reference: "HUILE-ISO46", name: "Huile hydraulique ISO VG 46", family: "Lubrifiants", unit: "L", stocked: "X", bin: "Local huiles", quantity: 60, min: 20, reorder: 60, cost: 5.2 },
   ],
 };
 
@@ -92,8 +92,8 @@ export async function GET(req: Request) {
       : kind === "pieces"
       ? [
           "Import des pièces et de leur stock dans Octopus",
-          "1. Créez d'abord vos magasins dans Octopus (Pièces > Magasins). 2. Remplissez la première feuille (« Pièces »), une ligne par pièce.",
-          "3. Dans Octopus : Pièces > Importer, déposez ce fichier, cliquez sur « Vérifier » puis sur « Importer ».",
+          "1. Remplissez la première feuille (« Pièces »), une ligne par pièce. La colonne Site ne sert que si vous avez plusieurs sites.",
+          "2. Dans Octopus : Pièces > Importer, déposez ce fichier, cliquez sur « Vérifier » puis sur « Importer ».",
           "Une référence déjà présente met à jour la fiche (les cases vides ne changent rien). La quantité en stock est tracée dans le journal des mouvements : entrée pour une nouvelle pièce, correction de l'écart pour une pièce existante.",
         ]
       : kind === "equipements"

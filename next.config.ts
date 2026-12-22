@@ -12,6 +12,8 @@ const nextConfig: NextConfig = {
     return [
       { source: "/articles", destination: "/pieces", permanent: true },
       { source: "/articles/:path*", destination: "/pieces/:path*", permanent: true },
+      // Plus de magasins : un seul stock par site.
+      { source: "/parametres/magasins", destination: "/pieces", permanent: false },
     ];
   },
 };

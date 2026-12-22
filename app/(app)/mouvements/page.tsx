@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowLeftRight } from "lucide-react";
 import { can, requirePermission } from "@/lib/auth";
-import { listMovements, listStores, openWorkOrdersFor, partsForPicker, storesFor } from "@/lib/data/stock";
+import { listMovements, openWorkOrdersFor, partsForPicker, storesFor } from "@/lib/data/stock";
 import { sql } from "@/lib/db";
 import { Button } from "@/components/ui/button";
 import { Card, EmptyState, PageHeader } from "@/components/ui/display";
@@ -14,31 +14,30 @@ export const metadata = { title: "Mouvements de stock — Octopus" };
 export default async function MovementsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string; magasin?: string; piece?: string; article?: string; q?: string; du?: string; au?: string }>;
+  searchParams: Promise<{ type?: string; piece?: string; article?: string; q?: string; du?: string; au?: string }>;
 }) {
   const user = await requirePermission("stock", "read");
   const sp = await searchParams;
   const canUpdate = can(user, "stock", "update");
   const canMove = can(user, "stock", "create") || canUpdate;
-  const kinds: MovementKindInput[] = canUpdate ? ["out", "return", "in", "transfer", "adjustment"] : ["out", "return"];
+  const kinds: MovementKindInput[] = canUpdate ? ["out", "return", "in", "adjustment"] : ["out", "return"];
   const pieceParam = sp.piece ?? sp.article; // « article » : anciens liens
   const piece = pieceParam && /^[0-9a-f-]{36}$/.test(pieceParam) ? pieceParam : undefined;
-  const [rows, stores, part] = await Promise.all([
-    listMovements(user, { kind: sp.type, store: sp.magasin, part: piece, q: sp.q, from: sp.du, to: sp.au }),
-    listStores(user, { all: true }),
+  const [rows, part] = await Promise.all([
+    listMovements(user, { kind: sp.type, part: piece, q: sp.q, from: sp.du, to: sp.au }),
     piece ? sql<{ reference: string; name: string }[]>`select reference, name from parts where id = ${piece}` : Promise.resolve([]),
   ]);
   const [pickerParts, dialogStores, wos] = canMove
     ? await Promise.all([partsForPicker(user), storesFor(user), openWorkOrdersFor(user)])
     : [[], [], []];
-  const keep = { type: sp.type, magasin: sp.magasin, piece, q: sp.q, du: sp.du, au: sp.au };
+  const keep = { type: sp.type, piece, q: sp.q, du: sp.du, au: sp.au };
   const filtered = Object.values(keep).some(Boolean);
 
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
         title="Mouvements de stock"
-        description="Le journal de toutes les entrées, consommations sur les bons, sorties, retours, transferts et corrections."
+        description="Le journal de toutes les entrées, consommations sur les bons, sorties, retours et corrections."
         actions={
           canMove && dialogStores.length > 0 && (
             <MovementButton label="Nouveau mouvement" icon={<ArrowLeftRight />} kinds={kinds} parts={pickerParts} stores={dialogStores} workOrders={wos} />
@@ -65,12 +64,9 @@ export default async function MovementsPage({
       </form>
       <div className="flex flex-wrap gap-2">
         {[
-          ["sortie", "Sorties et consommations"], ["retour", "Retours"], ["entree", "Entrées"], ["transfert", "Transferts"], ["correction", "Corrections"],
+          ["sortie", "Sorties et consommations"], ["retour", "Retours"], ["entree", "Entrées"], ["correction", "Corrections"],
         ].map(([v, l]) => (
           <FilterLink key={v} param="type" value={v} label={l} current={sp.type} extra={{ ...keep, type: undefined }} />
-        ))}
-        {stores.length > 1 && stores.map((s) => (
-          <FilterLink key={s.id} param="magasin" value={s.id} label={s.code} current={sp.magasin} extra={{ ...keep, magasin: undefined }} />
         ))}
         {part[0] && <FilterLink param="piece" value={piece!} label={`Pièce ${part[0].reference}`} current={piece} extra={{ ...keep, piece: undefined }} />}
       </div>

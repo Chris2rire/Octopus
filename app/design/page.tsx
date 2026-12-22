@@ -312,7 +312,7 @@ export default function DesignPage() {
           <div className="grid max-w-3xl gap-3">
             <Alert tone="info" title="Ce bon de travail est clôturé">Il est en lecture seule. Un administrateur peut le rouvrir.</Alert>
             <Alert tone="warning" title="Stock insuffisant" action={<Button size="sm" variant="secondary">Créer une demande d&apos;achat</Button>}>
-              Il reste 1 courroie SPZ 1250 au magasin central ; 2 sont nécessaires.
+              Il reste 1 courroie SPZ 1250 en stock ; 2 sont nécessaires.
             </Alert>
             <Alert tone="success" title="Plan préventif activé" onClose={() => {}}>Le prochain BT sera généré le 05/01/2027.</Alert>
             <Alert tone="danger" title="Impossible de charger les bons de travail" action={<Button size="sm" variant="secondary">Réessayer</Button>}>

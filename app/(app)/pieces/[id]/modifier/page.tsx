@@ -17,7 +17,7 @@ export default async function EditPartPage({ params }: { params: Promise<{ id: s
       <PageHeader title={`Modifier ${p.reference}`} />
       <PartForm
         id={p.id}
-        stores={[]}
+        sites={[]}
         families={families}
         initial={{ reference: p.reference, name: p.name, family: p.family ?? "", unit: p.unit, barcode: p.barcode ?? "", isCritical: p.isCritical, isStocked: p.isStocked, active: p.active }}
       />

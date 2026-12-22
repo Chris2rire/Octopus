@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, ClipboardCheck, Undo2 } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, ClipboardCheck, Undo2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { fmtQty } from "@/lib/format";
 import { movementAction } from "@/app/(app)/pieces/actions";
@@ -12,7 +12,8 @@ import { Field, Input, NativeSelect, Textarea } from "./ui/field";
 import { Dialog } from "./ui/overlays";
 import { useToast } from "./ui/toast";
 
-export type MovementKindInput = "in" | "out" | "return" | "transfer" | "adjustment";
+export type MovementKindInput = "in" | "out" | "return" | "adjustment";
+/** Le stock d'un site (un seul par site). */
 export type DialogStore = { id: string; code: string; name: string; siteId: string; siteName: string };
 export type DialogWorkOrder = { id: string; number: string; title: string; siteId: string };
 
@@ -20,7 +21,6 @@ const kindMeta: Record<MovementKindInput, { label: string; icon: React.ReactNode
   out: { label: "Sortie", icon: <ArrowUpFromLine />, verb: "Sortie enregistrée" },
   return: { label: "Retour", icon: <Undo2 />, verb: "Retour enregistré" },
   in: { label: "Entrée", icon: <ArrowDownToLine />, verb: "Entrée enregistrée" },
-  transfer: { label: "Transfert", icon: <ArrowLeftRight />, verb: "Transfert enregistré" },
   adjustment: { label: "Correction", icon: <ClipboardCheck />, verb: "Stock corrigé" },
 };
 
@@ -31,8 +31,7 @@ const woKindMeta: Partial<Record<MovementKindInput, { label: string; verb: strin
 };
 
 const submitLabel: Record<MovementKindInput, string> = {
-  out: "Enregistrer la sortie", return: "Enregistrer le retour", in: "Enregistrer l'entrée",
-  transfer: "Enregistrer le transfert", adjustment: "Enregistrer la correction",
+  out: "Enregistrer la sortie", return: "Enregistrer le retour", in: "Enregistrer l'entrée", adjustment: "Enregistrer la correction",
 };
 
 export function MovementDialog({
@@ -58,7 +57,7 @@ export function MovementDialog({
   defaultStoreId?: string;
   workOrders?: DialogWorkOrder[];
   fixedWorkOrder?: DialogWorkOrder;
-  /** Retour sur un BT : magasin d'où chaque article avait été sorti. */
+  /** Retour sur un BT : stock d'où chaque pièce avait été sortie. */
   returnStores?: Record<string, string>;
 }) {
   const toast = useToast();
@@ -67,28 +66,24 @@ export function MovementDialog({
   const [partId, setPartId] = React.useState(defaultPartId ?? "");
   const part = parts.find((p) => p.id === partId);
   const inSite = (id: string) => siteStores.some((x) => x.id === id);
-  const firstStoreWithStock = part?.stock
-    .filter((s) => s.qty > 0 && inSite(s.storeId))
-    .sort((a, b) => b.qty - a.qty)[0]?.storeId; // le magasin le mieux fourni
-  // Magasin où l'article est suivi (même à zéro) : son rangement habituel.
-  const usualStore = firstStoreWithStock ?? part?.stock.find((s) => inSite(s.storeId))?.storeId;
+  // Plusieurs sites : celui où la pièce est en stock d'abord.
+  const usualStore = part?.stock.filter((s) => inSite(s.storeId)).sort((a, b) => b.qty - a.qty)[0]?.storeId;
   const [storeId, setStoreId] = React.useState(defaultStoreId ?? "");
-  const [toStoreId, setToStoreId] = React.useState("");
   const [woId, setWoId] = React.useState(fixedWorkOrder?.id ?? "");
   const [values, setValues] = React.useState<Record<string, string>>({});
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [error, setError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
 
-  // Magasin proposé : celui où l'article est en stock, sinon son rangement habituel, sinon l'unique magasin.
+  // Stock utilisé : celui du site du BT, sinon l'unique site, sinon le site où la pièce est en stock.
   const returnStore = kind === "return" && part ? returnStores?.[part.id] : undefined;
-  const effectiveStore = storeId || returnStore || usualStore || (siteStores.length === 1 ? siteStores[0].id : "");
+  const effectiveStore = storeId || returnStore || (siteStores.length === 1 ? siteStores[0].id : usualStore) || "";
+  const multiSite = siteStores.length > 1;
   const available = part?.stock.find((s) => s.storeId === effectiveStore)?.qty ?? 0;
   const bin = part?.stock.find((s) => s.storeId === effectiveStore)?.bin;
   const storeLabel = (s: DialogStore) => {
     const q = part?.stock.find((x) => x.storeId === s.id)?.qty;
-    const site = new Set(siteStores.map((x) => x.siteId)).size > 1 ? ` (${s.siteName})` : "";
-    return `${s.code} — ${s.name}${site}${part ? ` · ${fmtQty(q ?? 0)} ${part.unit}` : ""}`;
+    return `${s.siteName}${part ? ` · ${fmtQty(q ?? 0)} ${part.unit}` : ""}`;
   };
   const woList = workOrders?.filter((w) => !effectiveStore || w.siteId === stores.find((s) => s.id === effectiveStore)?.siteId);
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setValues((v) => ({ ...v, [k]: e.target.value }));
@@ -101,7 +96,6 @@ export function MovementDialog({
       kind,
       partId,
       storeId: effectiveStore,
-      toStoreId,
       workOrderId: kind === "out" || kind === "return" ? woId : "",
       quantity: values.quantity ?? "",
       countedQuantity: values.countedQuantity ?? "",
@@ -114,7 +108,7 @@ export function MovementDialog({
       toast({
         kind: r.belowMin ? "info" : "success",
         title: `${(fixedWorkOrder && woKindMeta[kind]?.verb) || kindMeta[kind].verb} : ${r.reference}`,
-        description: r.belowMin ? `Stock ${r.storeCode} : ${q}, sous le seuil minimum. Pensez à réapprovisionner.` : `Stock ${r.storeCode} : ${q}.`,
+        description: r.belowMin ? `Stock : ${q}, sous le seuil minimum. Pensez à réapprovisionner.` : `Stock : ${q}.`,
       });
       onOpenChange(false);
     } else {
@@ -132,8 +126,8 @@ export function MovementDialog({
       description={
         fixedWorkOrder
           ? kind === "return"
-            ? "Pièce rapportée non utilisée : elle revient dans le stock du magasin choisi."
-            : "La quantité consommée est retirée du stock du magasin choisi."
+            ? "Pièce rapportée non utilisée : elle revient dans le stock."
+            : "La quantité consommée est retirée du stock."
           : undefined
       }
       size="md"
@@ -148,7 +142,7 @@ export function MovementDialog({
     >
       <form id="movement-form" onSubmit={submit} noValidate className="flex flex-col gap-4">
         {kinds.length > 1 && (
-          <div role="radiogroup" aria-label="Type de mouvement" className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
+          <div role="radiogroup" aria-label="Type de mouvement" className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
             {kinds.map((k) => (
               <button
                 key={k}
@@ -177,13 +171,8 @@ export function MovementDialog({
           <PartPicker name="partId" items={parts} value={partId} onChange={(id) => { setPartId(id); setStoreId(""); }} />
         </Field>
 
-        <div className={cn("grid grid-cols-1 gap-3", kind === "transfer" && "sm:grid-cols-2")}>
-          <Field
-            label={kind === "transfer" ? "Magasin de départ" : "Magasin"}
-            required
-            error={errors.storeId}
-            help={part && effectiveStore && bin ? `Emplacement : ${bin}` : undefined}
-          >
+        {multiSite && (
+          <Field label="Site" required error={errors.storeId}>
             <NativeSelect
               value={effectiveStore}
               onChange={(e) => setStoreId(e.target.value)}
@@ -191,17 +180,8 @@ export function MovementDialog({
               options={siteStores.map((s) => ({ value: s.id, label: storeLabel(s) }))}
             />
           </Field>
-          {kind === "transfer" && (
-            <Field label="Magasin d'arrivée" required error={errors.toStoreId}>
-              <NativeSelect
-                value={toStoreId}
-                onChange={(e) => setToStoreId(e.target.value)}
-                placeholder="Choisir…"
-                options={stores.filter((s) => s.id !== effectiveStore).map((s) => ({ value: s.id, label: storeLabel(s) }))}
-              />
-            </Field>
-          )}
-        </div>
+        )}
+        {!multiSite && errors.storeId && <Alert tone="danger" title={errors.storeId} />}
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {kind === "adjustment" ? (
@@ -209,7 +189,7 @@ export function MovementDialog({
               label="Stock compté"
               required
               error={errors.countedQuantity}
-              help={part && effectiveStore ? `Stock enregistré : ${fmtQty(available)} ${part.unit}` : "Quantité réellement présente dans le magasin."}
+              help={part && effectiveStore ? `Stock enregistré : ${fmtQty(available)} ${part.unit}` : "Quantité réellement présente en stock."}
             >
               <Input inputMode="decimal" value={values.countedQuantity ?? ""} onChange={set("countedQuantity")} suffix={part?.unit} />
             </Field>
@@ -218,7 +198,7 @@ export function MovementDialog({
               label="Quantité"
               required
               error={errors.quantity}
-              help={part && effectiveStore && (kind === "out" || kind === "transfer") ? `Disponible : ${fmtQty(available)} ${part.unit}` : undefined}
+              help={part && effectiveStore && kind === "out" ? `Disponible : ${fmtQty(available)} ${part.unit}${bin ? ` · Emplacement : ${bin}` : ""}` : part && bin ? `Emplacement : ${bin}` : undefined}
             >
               <Input inputMode="decimal" value={values.quantity ?? ""} onChange={set("quantity")} suffix={part?.unit} autoFocus={!!defaultPartId} />
             </Field>

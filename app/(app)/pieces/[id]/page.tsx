@@ -20,7 +20,7 @@ export default async function PartPage({ params }: { params: Promise<{ id: strin
   if (!p) notFound();
   const canUpdate = can(user, "stock", "update");
   const canMove = (can(user, "stock", "create") || canUpdate) && p.isStocked && p.active;
-  const kinds: MovementKindInput[] = canUpdate ? ["out", "return", "in", "transfer", "adjustment"] : ["out", "return"];
+  const kinds: MovementKindInput[] = canUpdate ? ["out", "return", "in", "adjustment"] : ["out", "return"];
   const [pickerParts, stores, wos, equipment] = await Promise.all([
     canMove ? partsForPicker(user) : Promise.resolve([]),
     canMove ? storesFor(user) : Promise.resolve([]),
@@ -52,7 +52,7 @@ export default async function PartPage({ params }: { params: Promise<{ id: strin
             {p.isCritical && <Badge tone="danger">Pièce critique</Badge>}
             {p.isStocked && alerts.length > 0 && (
               <Badge tone={out ? "danger" : "warning"} dot>
-                {out ? "Rupture" : "Sous le seuil"} : {alerts.map((a) => a.storeCode).join(", ")}
+                {out ? "Rupture" : "Sous le seuil"}{p.stock.length > 1 ? ` : ${alerts.map((a) => a.siteName).join(", ")}` : ""}
               </Badge>
             )}
             {p.barcode && <span className="text-sm text-muted">Code-barres {p.barcode}</span>}
@@ -72,7 +72,7 @@ export default async function PartPage({ params }: { params: Promise<{ id: strin
 
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
-          { label: "Stock total", value: p.isStocked ? `${fmtQty(total)} ${p.unit}` : "—" },
+          { label: p.stock.length > 1 ? "Stock total" : "Stock", value: p.isStocked ? `${fmtQty(total)} ${p.unit}` : "—" },
           { label: "Valeur du stock", value: p.isStocked ? fmtMoney(Math.round(total * p.avgCostCents)) : "—" },
           { label: "Coût moyen pondéré", value: p.avgCostCents ? fmtMoney(Math.round(p.avgCostCents)) : "—" },
           { label: "Consommé sur 12 mois", value: `${fmtQty(p.consumption12m)} ${p.unit}` },

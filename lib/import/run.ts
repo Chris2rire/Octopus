@@ -6,6 +6,7 @@ import { toLocalInput } from "../format";
 import type { ImportKind } from "./columns";
 import { date, fold, num, slugCode, text, type ParsedFile } from "./parse";
 import { parsePeriod, type Period } from "./period";
+import { siteStoreId } from "../data/stock";
 
 export type RowStatus = "create" | "update" | "skip" | "error";
 export type RowOutcome = { line: number; status: RowStatus; label: string; message?: string };
@@ -481,8 +482,10 @@ export async function importParts(user: CurrentUser, parsed: ParsedFile, opts: {
 
   return finish(opts.commit, async (tx) => {
     const sites = visibleSites(user);
-    const stores = await tx<{ id: string; code: string; name: string }[]>`
-      select id, code, name from stores where active and (${sites}::uuid[] is null or site_id = any(${sites}::uuid[])) order by code`;
+    // Un seul stock par site : la colonne « Site » ne sert que s'il y en a plusieurs.
+    const siteRows = await tx<{ id: string; code: string; name: string }[]>`
+      select id, code, name from sites where (${sites}::uuid[] is null or id = any(${sites}::uuid[])) order by name`;
+    const storeBySite = new Map<string, { id: string; code: string }>();
     const existing = new Map<string, { id: string; avg: number }>();
     for (const p of await tx<{ id: string; reference: string; avg: number }[]>`select id, reference, avg_cost_cents::float8 as avg from parts`) {
       existing.set(p.reference.toUpperCase(), { id: p.id, avg: p.avg });
@@ -491,16 +494,16 @@ export async function importParts(user: CurrentUser, parsed: ParsedFile, opts: {
     let stockLines = 0;
     let stockQty = 0;
 
-    const storeOf = (v: string | null) => {
-      if (!v) {
-        if (stores.length === 1) return stores[0];
-        if (stores.length === 0) throw new RowError("Aucun magasin actif : créez d'abord un magasin (Pièces > Magasins).");
-        throw new RowError(`Magasin non renseigné : précisez-le (${stores.map((s) => s.code).join(", ")}).`);
+    const storeOf = async (v: string | null) => {
+      let site = siteRows.length === 1 ? siteRows[0] : undefined;
+      if (v) {
+        const f = fold(v);
+        site = siteRows.find((x) => fold(x.code) === f || fold(x.name) === f);
+        if (!site) throw new RowError(`Site « ${v} » inconnu (${siteRows.map((x) => x.name).join(", ")}).`);
       }
-      const f = fold(v);
-      const s = stores.find((x) => fold(x.code) === f || fold(x.name) === f);
-      if (!s) throw new RowError(`Magasin « ${v} » inconnu ou désactivé. Créez-le dans Pièces > Magasins.`);
-      return s;
+      if (!site) throw new RowError(`Site non renseigné : précisez-le (${siteRows.map((x) => x.name).join(", ")}).`);
+      if (!storeBySite.has(site.id)) storeBySite.set(site.id, { id: await siteStoreId(tx, site.id), code: site.name });
+      return storeBySite.get(site.id)!;
     };
     const qty = (k: string, label: string, v: ParsedFile["rows"][number]["values"]) => {
       const n = num(v[k]);
@@ -549,7 +552,7 @@ export async function importParts(user: CurrentUser, parsed: ParsedFile, opts: {
           }
           const isStocked = stocked ?? true;
           const wantsStock = isStocked && (quantity !== null || min !== null || reorder !== null || bin !== null);
-          const store = wantsStock ? storeOf(text(v.store)) : text(v.store) ? storeOf(text(v.store)) : null;
+          const store = wantsStock ? await storeOf(text(v.site)) : text(v.site) ? await storeOf(text(v.site)) : null;
           let message: string | undefined;
           if (!isStocked && quantity) message = "Pièce non gérée en stock : la quantité est ignorée.";
 
@@ -596,7 +599,7 @@ export async function importParts(user: CurrentUser, parsed: ParsedFile, opts: {
                 insert into stock_movements (part_id, store_id, kind, quantity, unit_cost_cents, comment, moved_by)
                 values (${id}, ${store.id}, ${kind}, ${delta}, ${Math.round(unitCost)}, 'Reprise de stock (import)', ${user.id})`;
               await sp`update part_stock set quantity = ${quantity} where part_id = ${id} and store_id = ${store.id}`;
-              if (status === "update") message = `Stock ${store.code} : ${fmtQ(cur.quantity)} → ${fmtQ(quantity)} (correction enregistrée).`;
+              if (status === "update") message = `Stock${siteRows.length > 1 ? ` ${store.code}` : ""} : ${fmtQ(cur.quantity)} → ${fmtQ(quantity)} (correction enregistrée).`;
               stockLines++;
               stockQty += quantity;
             }

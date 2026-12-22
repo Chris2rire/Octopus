@@ -9,7 +9,7 @@ test("rubrique de l'écran affiché", () => {
   const cases = {
     "/": "accueil", "/bons": "bons", "/bons/nouveau": "bon-nouveau", "/bons/3f2a": "bon-detail",
     "/demandes/nouvelle": "demande-nouvelle", "/demandes/12ab": "demande-detail", "/equipements/x/modifier": "equipement-detail",
-    "/preventif/nouveau": "plan-detail", "/preventif": "preventif", "/parametres": "parametres", "/parametres/magasins": "magasins",
+    "/preventif/nouveau": "plan-detail", "/preventif": "preventif", "/parametres": "parametres",
     "/taches/preventive": "taches", "/fiche-bt/abc": "bon-fiche", "/achats": "a-venir", "/import": "import", "/aide": null,
   };
   for (const [path, id] of Object.entries(cases)) assert.equal(topicForPath(path)?.id ?? null, id, path);

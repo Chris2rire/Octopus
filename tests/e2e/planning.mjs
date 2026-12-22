@@ -64,14 +64,14 @@ await dlg.getByText("Intervenant absent ce jour-là").waitFor();
 await dlg.getByLabel(/^Heure/).fill("10:30");
 await dlg.getByLabel("Durée prévue").fill("1,5");
 await dlg.getByRole("button", { name: "Planifier" }).click();
-await p.getByText("planifié avec une alerte").waitFor();
+await p.getByText("planifié avec une alerte").first().waitFor();
 await dlg.waitFor({ state: "detached" });
 step("planification au clavier avec heure et durée, alerte d'absence");
 
 // 4. Remettre un BT à planifier en le glissant vers le panneau
 const moved = p.getByRole("table").getByRole("listitem").filter({ hasText: "Réglage du capteur de présence sac" });
 await moved.dragTo(backlog(p));
-await p.getByText("remis à planifier").waitFor();
+await p.getByText("remis à planifier").first().waitFor();
 await p.waitForTimeout(800);
 await backlog(p).getByText("Réglage du capteur de présence sac").waitFor();
 step("retour d'un BT dans le panneau « À planifier »");

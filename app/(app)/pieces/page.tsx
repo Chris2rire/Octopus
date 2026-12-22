@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { GridTable } from "@/components/ui/grid-table";
-import { ArrowLeftRight, FileUp, Package, Plus, Search, Warehouse } from "lucide-react";
+import { ArrowLeftRight, FileUp, Package, Plus, Search } from "lucide-react";
 import { can, requirePermission } from "@/lib/auth";
-import { listParts, listStores, partFamilies, partsForPicker, storesFor, openWorkOrdersFor, type PartRow } from "@/lib/data/stock";
+import { listParts, partFamilies, partsForPicker, storesFor, openWorkOrdersFor, type PartRow } from "@/lib/data/stock";
 import { AutoSubmitSelect } from "@/components/auto-submit-select";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -27,37 +27,33 @@ function Level({ p }: { p: PartRow }) {
 export default async function PartsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; magasin?: string; famille?: string; alerte?: string; critique?: string; inactifs?: string }>;
+  searchParams: Promise<{ q?: string; famille?: string; alerte?: string; critique?: string; inactifs?: string }>;
 }) {
   const user = await requirePermission("stock", "read");
   const sp = await searchParams;
   const alert = sp.alerte === "rupture" || sp.alerte === "seuil" ? sp.alerte : undefined;
   const canUpdate = can(user, "stock", "update");
   const canMove = can(user, "stock", "create") || canUpdate;
-  const [rows, stores, families] = await Promise.all([
-    listParts(user, { q: sp.q, store: sp.magasin, family: sp.famille, alert, critical: sp.critique === "1", inactive: sp.inactifs === "1" }),
-    listStores(user),
+  const [rows, families] = await Promise.all([
+    listParts(user, { q: sp.q, family: sp.famille, alert, critical: sp.critique === "1", inactive: sp.inactifs === "1" }),
     partFamilies(),
   ]);
   const [pickerParts, dialogStores, wos] = canMove
     ? await Promise.all([partsForPicker(user), storesFor(user), openWorkOrdersFor(user)])
     : [[], [], []];
-  const kinds: MovementKindInput[] = canUpdate ? ["out", "return", "in", "transfer", "adjustment"] : ["out", "return"];
-  const keep = { q: sp.q, magasin: sp.magasin, famille: sp.famille, alerte: sp.alerte, critique: sp.critique, inactifs: sp.inactifs };
-  const filtered = !!(sp.q || sp.magasin || sp.famille || alert || sp.critique || sp.inactifs);
-  const store = stores.find((s) => s.id === sp.magasin);
+  const kinds: MovementKindInput[] = canUpdate ? ["out", "return", "in", "adjustment"] : ["out", "return"];
+  const keep = { q: sp.q, famille: sp.famille, alerte: sp.alerte, critique: sp.critique, inactifs: sp.inactifs };
+  const filtered = !!(sp.q || sp.famille || alert || sp.critique || sp.inactifs);
+  const multiSite = rows.some((p) => p.stores.length > 1) || new Set(rows.flatMap((p) => p.stores.map((s) => s.site))).size > 1;
 
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
         title="Pièces"
-        description="Pièces détachées et consommables : stock par magasin, seuils et alertes."
+        description="Pièces détachées et consommables : stock, emplacement de rangement, seuils et alertes."
         actions={
           <>
-            <Button asChild variant="secondary">
-              <Link href="/parametres/magasins"><Warehouse /> Magasins</Link>
-            </Button>
-            {canMove && stores.length > 0 && (
+            {canMove && dialogStores.length > 0 && (
               <MovementButton
                 label="Mouvement"
                 icon={<ArrowLeftRight />}
@@ -107,17 +103,9 @@ export default async function PartsPage({
         <FilterLink param="alerte" value="rupture" label="En rupture" current={sp.alerte} extra={{ ...keep, alerte: undefined }} />
         <FilterLink param="critique" value="1" label="Critiques" current={sp.critique} extra={{ ...keep, critique: undefined }} />
         <FilterLink param="inactifs" value="1" label="Désactivés" current={sp.inactifs} extra={{ ...keep, inactifs: undefined }} />
-        {stores.length > 1 &&
-          stores.map((s) => (
-            <FilterLink key={s.id} param="magasin" value={s.id} label={s.code} current={sp.magasin} extra={{ ...keep, magasin: undefined }} />
-          ))}
       </div>
 
-      {stores.length === 0 ? (
-        <EmptyState icon={<Warehouse />} title="Aucun magasin">
-          Commencez par créer un magasin (bouton Magasins), puis ajoutez vos pièces.
-        </EmptyState>
-      ) : rows.length === 0 ? (
+      {rows.length === 0 ? (
         <EmptyState
           icon={<Package />}
           title={filtered ? "Aucune pièce ne correspond" : "Aucune pièce"}
@@ -128,7 +116,7 @@ export default async function PartsPage({
       ) : (
         <>
           <p className="text-sm text-muted" aria-live="polite">
-            {rows.length} pièce{rows.length > 1 ? "s" : ""} référencée{rows.length > 1 ? "s" : ""}{store ? ` dans ${store.name}` : ""}
+            {rows.length} pièce{rows.length > 1 ? "s" : ""} référencée{rows.length > 1 ? "s" : ""}
             {rows.length >= 1000 && " (affichage limité aux 1 000 premières : affinez la recherche)"}
           </p>
           <div className="max-md:hidden">
@@ -141,7 +129,8 @@ export default async function PartsPage({
                 { key: "name", label: "Désignation", className: "min-w-48" },
                 { key: "family", label: "Famille" },
                 { key: "stock", label: "Stock", align: "right", type: "number" },
-                { key: "stores", label: "Par magasin", className: "text-sm text-muted" },
+                { key: "bin", label: "Emplacement", className: "text-sm" },
+                ...(multiSite ? [{ key: "sites", label: "Par site", className: "text-sm text-muted" }] : []),
                 { key: "cost", label: "Coût moyen", align: "right", type: "number" },
                 { key: "level", label: "État" },
               ]}
@@ -152,16 +141,17 @@ export default async function PartsPage({
                   name: <>{p.name}{p.isCritical && <Badge tone="danger" className="ml-2">Critique</Badge>}</>,
                   family: p.family ? <span className="text-sm">{p.family}</span> : undefined,
                   stock: <span className="font-medium">{p.isStocked ? `${fmtQty(p.totalQty)} ${p.unit}` : "—"}</span>,
-                  stores: p.stores.map((s) => `${s.code} ${fmtQty(s.qty)}`).join(" · ") || undefined,
+                  bin: p.stores.map((s) => s.bin).filter(Boolean).join(" · ") || undefined,
+                  sites: p.stores.map((s) => `${s.site} ${fmtQty(s.qty)}`).join(" · ") || undefined,
                   cost: p.avgCostCents ? fmtMoney(Math.round(p.avgCostCents)) : undefined,
                   level: <Level p={p} />,
                 },
                 sort: {
                   reference: p.reference, name: p.name, family: p.family, stock: p.isStocked ? p.totalQty : null,
-                  stores: p.stores.map((s) => s.code).join(" "), cost: p.avgCostCents ? p.avgCostCents / 100 : null,
+                  bin: p.stores.map((s) => s.bin).filter(Boolean).join(" "), sites: p.stores.map((s) => s.site).join(" "), cost: p.avgCostCents ? p.avgCostCents / 100 : null,
                   level: levelText(p),
                 },
-                text: { name: `${p.name}${p.isCritical ? " critique" : ""}`, stores: p.stores.map((s) => `${s.code} ${fmtQty(s.qty)}`).join(" ") },
+                text: { name: `${p.name}${p.isCritical ? " critique" : ""}`, sites: p.stores.map((s) => `${s.site} ${fmtQty(s.qty)}`).join(" ") },
               }))}
             />
           </div>
