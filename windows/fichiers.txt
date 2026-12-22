@@ -260,6 +260,7 @@ tests/e2e/modeles-crystal.mjs
 tests/e2e/parcours.mjs
 tests/e2e/planning.mjs
 tests/e2e/preventif.mjs
+tests/e2e/reouverture.mjs
 tests/e2e/stock.mjs
 tests/e2e/tableaux.mjs
 tests/e2e/taches.mjs
