@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { CheckCircle2, Download, FileSpreadsheet, ShieldCheck, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { GridTable } from "@/components/ui/grid-table";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Alert, Card } from "@/components/ui/display";
 import { Badge, type Tone } from "@/components/ui/badge";
@@ -192,32 +193,28 @@ export function ImportPanel({ kind }: { kind: ImportKind }) {
                   {report.rows.length < report.total && <span className="text-sm text-muted">{report.rows.length} premières lignes affichées</span>}
                 </div>
                 <div className="relative max-h-[480px] overflow-auto rounded-md border border-border">
-                  <table className="w-full text-base">
-                    <caption className="sr-only">Détail ligne par ligne</caption>
-                    <thead className="sticky top-0 bg-surface">
-                      <tr className="border-b border-border text-left text-sm text-muted">
-                        <th scope="col" className="px-3 py-2 font-semibold">Ligne</th>
-                        <th scope="col" className="px-3 py-2 font-semibold">Action</th>
-                        <th scope="col" className="px-3 py-2 font-semibold">Élément</th>
-                        <th scope="col" className="px-3 py-2 font-semibold">Détail</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {rows.map((r) => (
-                        <tr key={r.line} className={cn("border-b border-border last:border-0", r.status === "error" && "bg-danger-soft/60")}>
-                          <td className="px-3 py-1.5 tabular text-muted">{r.line}</td>
-                          <td className="px-3 py-1.5"><Badge tone={statusUi[r.status].tone}>{statusUi[r.status].label}</Badge></td>
-                          <td className="max-w-[360px] truncate px-3 py-1.5" title={r.label}>{r.label}</td>
-                          <td className={cn("px-3 py-1.5", r.status === "error" ? "font-medium text-danger" : "text-muted")}>{r.message ?? ""}</td>
-                        </tr>
-                      ))}
-                      {rows.length === 0 && (
-                        <tr>
-                          <td colSpan={4} className="px-3 py-4 text-center text-muted">Aucune erreur.</td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
+                  <GridTable
+                    caption="Détail ligne par ligne"
+                    bare
+                    columns={[
+                      { key: "line", label: "Ligne", type: "number", className: "whitespace-nowrap tabular text-muted" },
+                      { key: "action", label: "Action" },
+                      { key: "label", label: "Élément", className: "max-w-[360px] truncate" },
+                      { key: "message", label: "Détail", className: "" },
+                    ]}
+                    rows={rows.map((r) => ({
+                      key: String(r.line),
+                      className: r.status === "error" ? "bg-danger-soft/60" : undefined,
+                      cells: {
+                        line: String(r.line),
+                        action: <Badge tone={statusUi[r.status].tone}>{statusUi[r.status].label}</Badge>,
+                        label: <span title={r.label}>{r.label}</span>,
+                        message: r.message ? <span className={r.status === "error" ? "font-medium text-danger" : "text-muted"}>{r.message}</span> : undefined,
+                      },
+                      sort: { line: r.line, action: statusUi[r.status].label, label: r.label, message: r.message ?? "" },
+                    }))}
+                    empty={<p className="px-3 py-4 text-center text-muted">Aucune erreur.</p>}
+                  />
                 </div>
                 <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
                   <Button size="lg" disabled={importable === 0} loading={busy === "import"} onClick={() => run("import")}>

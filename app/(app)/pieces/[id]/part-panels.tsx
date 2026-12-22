@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { GridTable } from "@/components/ui/grid-table";
 import Link from "next/link";
 import { Settings2, Trash2 } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -25,52 +26,50 @@ export function StockTable({ partId, unit, lines, canUpdate }: { partId: string;
       {lines.length === 0 ? (
         <p className="text-base text-muted">Aucun magasin actif. Créez-en un dans Pièces › Magasins.</p>
       ) : (
-        <div className="relative -mx-1 overflow-x-auto">
-          <table className="w-full min-w-[560px] border-collapse text-base">
-            <caption className="sr-only">Stock de la pièce dans chaque magasin</caption>
-            <thead className="text-left text-sm text-muted">
-              <tr className="border-b border-border">
-                <th scope="col" className="px-2 py-2 font-medium">Magasin</th>
-                <th scope="col" className="px-2 py-2 font-medium">Emplacement</th>
-                <th scope="col" className="px-2 py-2 text-right font-medium">Stock</th>
-                <th scope="col" className="px-2 py-2 text-right font-medium">Seuil mini</th>
-                <th scope="col" className="px-2 py-2 text-right font-medium">À recommander</th>
-                <th scope="col" className="px-2 py-2 font-medium">État</th>
-                {canUpdate && <th scope="col" className="px-2 py-2"><span className="sr-only">Réglages</span></th>}
-              </tr>
-            </thead>
-            <tbody>
-              {lines.map((l) => {
-                const below = l.minQuantity > 0 && l.quantity <= l.minQuantity;
-                return (
-                  <tr key={l.storeId} className="border-b border-border last:border-b-0">
-                    <td className="px-2 py-2.5">
+        <div className="-m-4">
+          <GridTable
+            caption="Stock de la pièce dans chaque magasin"
+            bare
+            minWidth="560px"
+            columns={[
+              { key: "store", label: "Magasin", className: "" },
+              { key: "bin", label: "Emplacement" },
+              { key: "qty", label: "Stock", align: "right", type: "number" },
+              { key: "min", label: "Seuil mini", align: "right", type: "number" },
+              { key: "reorder", label: "À recommander", align: "right", type: "number" },
+              { key: "state", label: "État" },
+              ...(canUpdate ? [{ key: "actions", label: "Réglages", sortable: false, filterable: false }] : []),
+            ]}
+            rows={lines.map((l) => {
+              const below = l.minQuantity > 0 && l.quantity <= l.minQuantity;
+              const state = below ? (l.quantity === 0 ? "Rupture" : "Sous le seuil") : !l.tracked ? "Pas suivi ici" : "OK";
+              return {
+                key: l.storeId,
+                cells: {
+                  store: (
+                    <>
                       <span className="font-mono text-sm">{l.storeCode}</span> {l.storeName}
                       {multiSite && <span className="block text-xs text-muted">{l.siteName}</span>}
-                    </td>
-                    <td className="px-2 py-2.5">{l.bin ?? <span className="text-muted">—</span>}</td>
-                    <td className={cn("px-2 py-2.5 text-right font-medium tabular", below && "text-danger")}>{fmtQty(l.quantity)} {unit}</td>
-                    <td className="px-2 py-2.5 text-right tabular">{l.minQuantity ? fmtQty(l.minQuantity) : <span className="text-muted">—</span>}</td>
-                    <td className="px-2 py-2.5 text-right tabular">{l.reorderQuantity ? fmtQty(l.reorderQuantity) : <span className="text-muted">—</span>}</td>
-                    <td className="px-2 py-2.5">
-                      {below ? (
-                        <Badge tone={l.quantity === 0 ? "danger" : "warning"} dot>{l.quantity === 0 ? "Rupture" : "Sous le seuil"}</Badge>
-                      ) : !l.tracked ? (
-                        <span className="text-sm text-muted">Pas suivi ici</span>
-                      ) : (
-                        <Badge tone="success" dot>OK</Badge>
-                      )}
-                    </td>
-                    {canUpdate && (
-                      <td className="px-2 py-2.5 text-right">
-                        <IconButton label={`Régler le stock de ${l.storeCode}`} icon={<Settings2 />} size="sm" onClick={() => setEditing(l)} />
-                      </td>
-                    )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                    </>
+                  ),
+                  bin: l.bin ?? undefined,
+                  qty: <span className={cn("font-medium", below && "text-danger")}>{fmtQty(l.quantity)} {unit}</span>,
+                  min: l.minQuantity ? fmtQty(l.minQuantity) : undefined,
+                  reorder: l.reorderQuantity ? fmtQty(l.reorderQuantity) : undefined,
+                  state: below ? (
+                    <Badge tone={l.quantity === 0 ? "danger" : "warning"} dot>{state}</Badge>
+                  ) : !l.tracked ? (
+                    <span className="text-sm text-muted">{state}</span>
+                  ) : (
+                    <Badge tone="success" dot>OK</Badge>
+                  ),
+                  actions: <IconButton label={`Régler le stock de ${l.storeCode}`} icon={<Settings2 />} size="sm" onClick={() => setEditing(l)} />,
+                },
+                sort: { store: l.storeCode, bin: l.bin, qty: l.quantity, min: l.minQuantity || null, reorder: l.reorderQuantity || null, state },
+                text: { store: `${l.storeCode} ${l.storeName} ${l.siteName}` },
+              };
+            })}
+          />
         </div>
       )}
       {editing && <SettingsDialog partId={partId} unit={unit} line={editing} onClose={() => setEditing(null)} />}
@@ -213,51 +212,55 @@ const kindTone: Record<string, "success" | "accent" | "warning" | "neutral" | "i
   in: "success", out: "accent", return: "info", transfer_in: "neutral", transfer_out: "neutral", adjustment: "warning",
 };
 
-export function MovementList({ movements, showPart }: { movements: Movement[]; showPart?: boolean }) {
+export function MovementList({ movements, showPart, storageKey }: { movements: Movement[]; showPart?: boolean; storageKey?: string }) {
   if (movements.length === 0) return <p className="text-base text-muted">Aucun mouvement.</p>;
+  const kindText = (m: Movement) => (m.kind === "out" && m.workOrderId ? "Consommation" : m.kind === "return" && m.workOrderId ? "Remise en stock" : movementKindLabel[m.kind]);
   return (
-    <div className="relative -mx-1 overflow-x-auto">
-      <table className="w-full min-w-[720px] border-collapse text-base">
-        <caption className="sr-only">Mouvements de stock</caption>
-        <thead className="text-left text-sm text-muted">
-          <tr className="border-b border-border">
-            <th scope="col" className="px-2 py-2 font-medium">Date</th>
-            <th scope="col" className="px-2 py-2 font-medium">Type</th>
-            {showPart && <th scope="col" className="px-2 py-2 font-medium">Pièce</th>}
-            <th scope="col" className="px-2 py-2 font-medium">Magasin</th>
-            <th scope="col" className="px-2 py-2 text-right font-medium">Quantité</th>
-            <th scope="col" className="px-2 py-2 text-right font-medium">Coût unitaire</th>
-            <th scope="col" className="px-2 py-2 font-medium">Bon / commentaire</th>
-            <th scope="col" className="px-2 py-2 font-medium">Par</th>
-          </tr>
-        </thead>
-        <tbody>
-          {movements.map((m) => (
-            <tr key={m.id} className="border-b border-border last:border-b-0">
-              <td className="whitespace-nowrap px-2 py-2 text-sm tabular">{fmtDateTime(m.movedAt)}</td>
-              <td className="px-2 py-2"><Badge tone={kindTone[m.kind]}>{m.kind === "out" && m.workOrderId ? "Consommation" : m.kind === "return" && m.workOrderId ? "Remise en stock" : movementKindLabel[m.kind]}</Badge></td>
-              {showPart && (
-                <td className="px-2 py-2">
-                  <Link href={`/pieces/${m.partId}`} className="hover:underline">
-                    <span className="font-mono text-sm">{m.partReference}</span> <span className="text-sm">{m.partName}</span>
-                  </Link>
-                </td>
-              )}
-              <td className="px-2 py-2 font-mono text-sm">{m.storeCode}</td>
-              <td className={cn("px-2 py-2 text-right font-medium tabular", m.quantity < 0 ? "text-danger" : "text-success")}>
-                {m.quantity > 0 ? "+" : "−"}{fmtQty(Math.abs(m.quantity))} {m.unit}
-              </td>
-              <td className="px-2 py-2 text-right text-sm tabular">{fmtMoney(Math.round(m.unitCostCents))}</td>
-              <td className="max-w-64 px-2 py-2 text-sm">
+    <div className="-m-4">
+      <GridTable
+        caption="Mouvements de stock"
+        bare
+        minWidth="720px"
+        storageKey={storageKey}
+        columns={[
+          { key: "at", label: "Date", type: "date", className: "whitespace-nowrap text-sm tabular" },
+          { key: "kind", label: "Type" },
+          ...(showPart ? [{ key: "part", label: "Pièce", className: "" }] : []),
+          { key: "store", label: "Magasin", className: "whitespace-nowrap font-mono text-sm" },
+          { key: "qty", label: "Quantité", align: "right" as const, type: "number" as const },
+          { key: "cost", label: "Coût unitaire", align: "right" as const, type: "number" as const, className: "whitespace-nowrap text-sm" },
+          { key: "ref", label: "Bon / commentaire", className: "max-w-64 text-sm" },
+          { key: "user", label: "Par", className: "text-sm text-muted" },
+        ]}
+        rows={movements.map((m) => ({
+          key: m.id,
+          cells: {
+            at: fmtDateTime(m.movedAt),
+            kind: <Badge tone={kindTone[m.kind]}>{kindText(m)}</Badge>,
+            part: (
+              <Link href={`/pieces/${m.partId}`} className="hover:underline">
+                <span className="font-mono text-sm">{m.partReference}</span> <span className="text-sm">{m.partName}</span>
+              </Link>
+            ),
+            store: m.storeCode,
+            qty: <span className={cn("font-medium", m.quantity < 0 ? "text-danger" : "text-success")}>{m.quantity > 0 ? "+" : "−"}{fmtQty(Math.abs(m.quantity))} {m.unit}</span>,
+            cost: fmtMoney(Math.round(m.unitCostCents)),
+            ref: m.workOrderId || m.comment ? (
+              <>
                 {m.workOrderId && <Link href={`/bons/${m.workOrderId}`} className="font-mono text-accent hover:underline">{m.workOrderNumber}</Link>}
                 {m.workOrderId && m.comment && " · "}
                 {m.comment && <span className="text-muted">{m.comment}</span>}
-              </td>
-              <td className="px-2 py-2 text-sm text-muted">{m.user ?? "—"}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+              </>
+            ) : undefined,
+            user: m.user ?? undefined,
+          },
+          sort: {
+            at: new Date(m.movedAt).toISOString(), kind: kindText(m), part: m.partReference, store: m.storeCode, qty: m.quantity,
+            cost: m.unitCostCents / 100, ref: [m.workOrderNumber, m.comment].filter(Boolean).join(" "), user: m.user,
+          },
+          text: { at: fmtDateTime(m.movedAt), part: `${m.partReference} ${m.partName}` },
+        }))}
+      />
     </div>
   );
 }

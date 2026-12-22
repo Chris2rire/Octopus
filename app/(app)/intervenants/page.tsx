@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { GridTable } from "@/components/ui/grid-table";
 import { CalendarDays, Plus, Users } from "lucide-react";
 import { can, requirePermission } from "@/lib/auth";
 import { listTechnicians, type TechnicianRow } from "@/lib/data/technicians";
@@ -68,37 +69,42 @@ export default async function TechniciansPage({ searchParams }: { searchParams: 
         </EmptyState>
       ) : (
         <>
-          <div className="relative overflow-x-auto rounded-lg border border-border bg-bg max-md:hidden">
-            <table className="w-full border-collapse text-base">
-              <caption className="sr-only">Liste des intervenants</caption>
-              <thead className="bg-surface text-left text-sm text-muted">
-                <tr className="border-b border-border">
-                  <th scope="col" className="px-3 py-2 font-medium">Nom</th>
-                  <th scope="col" className="px-3 py-2 font-medium">Site</th>
-                  <th scope="col" className="px-3 py-2 font-medium">Équipe</th>
-                  <th scope="col" className="px-3 py-2 text-right font-medium">Capacité / jour</th>
-                  <th scope="col" className="px-3 py-2 text-right font-medium">Coût horaire</th>
-                  <th scope="col" className="px-3 py-2 font-medium">Disponibilité</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((t) => (
-                  <tr key={t.id} className="border-b border-border last:border-b-0 hover:bg-surface">
-                    <td className="px-3 py-2.5">
-                      <Link href={`/intervenants/${t.id}`} className="font-medium text-accent hover:underline">{t.fullName}</Link>
-                      <span className="block text-xs text-muted">
-                        {t.login ? `Compte : ${t.login}` : t.imported ? "Créé par l'import de l'historique" : "Sans compte"}
-                      </span>
-                    </td>
-                    <td className="px-3 py-2.5">{t.siteName}</td>
-                    <td className="px-3 py-2.5">{t.team ?? <span className="text-muted">—</span>}</td>
-                    <td className="px-3 py-2.5 text-right tabular">{fmtMinutes(t.capacityMinutes)}</td>
-                    <td className="px-3 py-2.5 text-right tabular">{t.hourlyCostCents ? fmtMoney(t.hourlyCostCents) : <span className="text-muted">—</span>}</td>
-                    <td className="px-3 py-2.5"><Availability t={t} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="max-md:hidden">
+            <GridTable
+              caption="Liste des intervenants"
+              storageKey="intervenants"
+              defaultSort={{ key: "name", dir: "asc" }}
+              columns={[
+                { key: "name", label: "Nom", className: "" },
+                { key: "site", label: "Site" },
+                { key: "team", label: "Équipe" },
+                { key: "capacity", label: "Capacité / jour", align: "right", type: "number" },
+                { key: "cost", label: "Coût horaire", align: "right", type: "number" },
+                { key: "availability", label: "Disponibilité", className: "" },
+              ]}
+              rows={rows.map((t) => {
+                const account = t.login ? `Compte : ${t.login}` : t.imported ? "Créé par l'import de l'historique" : "Sans compte";
+                const availability = !t.active ? "Inactif" : t.currentAbsence ? `Absent jusqu'au ${fr(t.currentAbsence.endsOn)} ${t.currentAbsence.reason ?? ""}` : "Disponible";
+                return {
+                  key: t.id,
+                  cells: {
+                    name: (
+                      <>
+                        <Link href={`/intervenants/${t.id}`} className="font-medium text-accent hover:underline">{t.fullName}</Link>
+                        <span className="block text-xs text-muted">{account}</span>
+                      </>
+                    ),
+                    site: t.siteName,
+                    team: t.team ?? undefined,
+                    capacity: fmtMinutes(t.capacityMinutes),
+                    cost: t.hourlyCostCents ? fmtMoney(t.hourlyCostCents) : undefined,
+                    availability: <Availability t={t} />,
+                  },
+                  sort: { name: t.fullName, site: t.siteName, team: t.team, capacity: t.capacityMinutes / 60, cost: t.hourlyCostCents ? t.hourlyCostCents / 100 : null, availability },
+                  text: { name: `${t.fullName} ${account}`, capacity: fmtMinutes(t.capacityMinutes) },
+                };
+              })}
+            />
           </div>
           <ul className="flex flex-col gap-2 md:hidden">
             {rows.map((t) => (

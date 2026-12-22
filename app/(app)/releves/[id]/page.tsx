@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { GridTable } from "@/components/ui/grid-table";
 import { notFound } from "next/navigation";
 import { can, requirePermission } from "@/lib/auth";
 import { getMeter } from "@/lib/data/preventive";
@@ -101,29 +102,32 @@ export default async function MeterPage({ params }: { params: Promise<{ id: stri
         {m.readings.length === 0 ? (
           <p className="text-base text-muted">Aucun relevé.</p>
         ) : (
-          <div className="relative -mx-1 overflow-x-auto">
-            <table className="w-full min-w-[420px] border-collapse text-base">
-              <caption className="sr-only">Historique des relevés</caption>
-              <thead className="text-left text-sm text-muted">
-                <tr className="border-b border-border">
-                  <th scope="col" className="px-2 py-2 font-medium">Date</th>
-                  <th scope="col" className="px-2 py-2 text-right font-medium">Valeur</th>
-                  <th scope="col" className="px-2 py-2 font-medium">Par</th>
-                </tr>
-              </thead>
-              <tbody>
-                {m.readings.map((r) => (
-                  <tr key={r.id} className="border-b border-border last:border-b-0">
-                    <td className="px-2 py-2 tabular">{fmtDateTime(r.readAt)}</td>
-                    <td className={cn("px-2 py-2 text-right font-medium tabular", m.kind === "measure" && out(r.value) && "text-danger")}>
+          <div className="-m-4">
+            <GridTable
+              caption="Historique des relevés"
+              bare
+              minWidth="420px"
+              columns={[
+                { key: "at", label: "Date", type: "date", className: "whitespace-nowrap tabular" },
+                { key: "value", label: "Valeur", align: "right", type: "number" },
+                { key: "by", label: "Par", className: "text-sm text-muted" },
+              ]}
+              rows={m.readings.map((r) => ({
+                key: r.id,
+                cells: {
+                  at: fmtDateTime(r.readAt),
+                  value: (
+                    <span className={cn("font-medium", m.kind === "measure" && out(r.value) && "text-danger")}>
                       {num(r.value)} {m.unit}
                       {r.isReset && <Badge tone="warning" className="ml-2">Remise à zéro</Badge>}
-                    </td>
-                    <td className="px-2 py-2 text-sm text-muted">{r.by ?? "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                    </span>
+                  ),
+                  by: r.by ?? undefined,
+                },
+                sort: { at: new Date(r.readAt).toISOString(), value: r.value, by: r.by },
+                text: { at: fmtDateTime(r.readAt), value: `${num(r.value)} ${r.isReset ? "remise à zéro" : ""}` },
+              }))}
+            />
           </div>
         )}
       </Card>

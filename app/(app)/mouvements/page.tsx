@@ -81,7 +81,7 @@ export default async function MovementsPage({
         </EmptyState>
       ) : (
         <Card title={`${rows.length}${rows.length >= 300 ? " derniers" : ""} mouvement${rows.length > 1 ? "s" : ""}`}>
-          <MovementList movements={rows} showPart />
+          <MovementList movements={rows} showPart storageKey="mouvements" />
         </Card>
       )}
     </div>

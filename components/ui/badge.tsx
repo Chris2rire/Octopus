@@ -65,6 +65,9 @@ export function StatusBadge<K extends Kind>({ kind, status }: { kind: K; status:
   );
 }
 
+/** Libellé d'une priorité ou d'une urgence (1 = la plus forte). */
+export const priorityLabel: Record<number, string> = { 1: "Urgente", 2: "Haute", 3: "Normale", 4: "Basse" };
+
 const priorities = {
   1: { label: "Urgente", icon: ChevronsUp, cls: "text-danger" },
   2: { label: "Haute", icon: ArrowUp, cls: "text-warning" },

@@ -2,12 +2,11 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronRight, Building2, Factory, MapPin, Cog, Layers, Check } from "lucide-react";
+import { ChevronDown, ChevronRight, Building2, Factory, MapPin, Cog, Layers, Check } from "lucide-react";
+import { GridTable, type GridColumn, type GridRow, type GridValue } from "./grid-table";
 import { cn } from "@/lib/cn";
-import { Checkbox } from "./checkbox";
-import { Skeleton } from "./display";
 
-/* ---------------- DataTable (présentation ; TanStack Table se branchera dessus) ---------------- */
+/* ---------------- DataTable : tableau d'objets, tri et filtre par colonne (voir GridTable) ---------------- */
 
 export type Column<R> = {
   key: string;
@@ -15,8 +14,14 @@ export type Column<R> = {
   align?: "left" | "right";
   mono?: boolean;
   sortable?: boolean;
+  filterable?: boolean;
+  type?: GridColumn["type"];
   width?: string;
   render?: (row: R) => React.ReactNode;
+  /** Valeur de tri (par défaut : la propriété `key` de la ligne). */
+  value?: (row: R) => GridValue;
+  /** Texte de filtre, s'il diffère de la valeur (libellé d'un statut, date affichée…). */
+  text?: (row: R) => string | null | undefined;
 };
 
 export function DataTable<R extends { id: string; overdue?: boolean }>({
@@ -27,6 +32,8 @@ export function DataTable<R extends { id: string; overdue?: boolean }>({
   selectable,
   dense,
   caption,
+  defaultSort,
+  storageKey,
 }: {
   columns: Column<R>[];
   rows: R[];
@@ -35,120 +42,38 @@ export function DataTable<R extends { id: string; overdue?: boolean }>({
   selectable?: boolean;
   dense?: boolean;
   caption: string;
+  defaultSort?: { key: string; dir: "asc" | "desc" };
+  storageKey?: string;
 }) {
-  const [sel, setSel] = React.useState<Set<string>>(new Set());
-  const [sort, setSort] = React.useState<{ key: string; dir: "asc" | "desc" } | null>(null);
-  const all = rows.length > 0 && sel.size === rows.length;
-  const some = sel.size > 0 && !all;
-  const rowH = dense ? "h-8" : "h-10 max-lg:h-11";
-
+  const cols: GridColumn[] = columns.map((c) => ({
+    key: c.key, label: c.header, align: c.align, type: c.type, sortable: c.sortable, filterable: c.filterable, width: c.width,
+    className: cn("whitespace-nowrap", c.mono && "font-mono text-sm"),
+  }));
+  const gridRows: GridRow[] = rows.map((r) => {
+    const cells: GridRow["cells"] = {};
+    const sort: GridRow["sort"] = {};
+    const text: NonNullable<GridRow["text"]> = {};
+    for (const c of columns) {
+      const raw = (r as Record<string, unknown>)[c.key];
+      const v = c.value ? c.value(r) : raw instanceof Date ? raw.toISOString() : (raw as GridValue);
+      sort[c.key] = v;
+      if (c.text) text[c.key] = c.text(r);
+      cells[c.key] = c.render ? c.render(r) : raw === null || raw === undefined || raw === "" ? undefined : String(raw);
+    }
+    return { key: r.id, cells, sort, text, className: r.overdue ? "shadow-[inset_3px_0_0_var(--mm-danger)]" : undefined };
+  });
   return (
-    <div className="overflow-hidden rounded-lg border border-border bg-bg">
-      {sel.size > 0 && (
-        <div className="flex items-center gap-3 border-b border-border bg-accent-soft px-3 py-2 text-base">
-          <span className="font-semibold text-accent tabular">{sel.size} sélectionné{sel.size > 1 ? "s" : ""}</span>
-          <button className="font-medium text-accent hover:underline" onClick={() => setSel(new Set())}>
-            Tout désélectionner
-          </button>
-        </div>
-      )}
-      <div className="relative overflow-x-auto">
-        <table className="w-full border-collapse text-base">
-          <caption className="sr-only">{caption}</caption>
-          <thead className="bg-surface">
-            <tr className="border-b border-border">
-              {selectable && (
-                <th scope="col" className="w-10 px-3">
-                  <Checkbox
-                    aria-label="Tout sélectionner"
-                    checked={all ? true : some ? "indeterminate" : false}
-                    onCheckedChange={() => setSel(all ? new Set() : new Set(rows.map((r) => r.id)))}
-                  />
-                </th>
-              )}
-              {columns.map((c) => {
-                const active = sort?.key === c.key;
-                const SortIcon = !active ? ArrowUpDown : sort.dir === "asc" ? ArrowUp : ArrowDown;
-                return (
-                  <th
-                    key={c.key}
-                    scope="col"
-                    style={{ width: c.width }}
-                    aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}
-                    className={cn("h-9 whitespace-nowrap px-3 text-sm font-semibold text-muted", c.align === "right" ? "text-right" : "text-left")}
-                  >
-                    {c.sortable ? (
-                      <button
-                        className={cn("inline-flex items-center gap-1 rounded-xs hover:text-text", active && "text-text")}
-                        onClick={() => setSort({ key: c.key, dir: active && sort.dir === "asc" ? "desc" : "asc" })}
-                      >
-                        {c.header}
-                        <SortIcon className="size-3.5" aria-hidden />
-                      </button>
-                    ) : (
-                      c.header
-                    )}
-                  </th>
-                );
-              })}
-            </tr>
-          </thead>
-          <tbody>
-            {loading &&
-              Array.from({ length: 5 }).map((_, i) => (
-                <tr key={i} className={cn("border-b border-border last:border-0", rowH)}>
-                  {selectable && <td className="px-3" />}
-                  {columns.map((c) => (
-                    <td key={c.key} className="px-3">
-                      <Skeleton className="h-3.5 w-3/4" />
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            {!loading &&
-              rows.map((r) => {
-                const selected = sel.has(r.id);
-                return (
-                  <tr
-                    key={r.id}
-                    aria-selected={selectable ? selected : undefined}
-                    className={cn(
-                      "border-b border-border last:border-0 hover:bg-surface",
-                      rowH,
-                      selected && "bg-accent-soft hover:bg-accent-soft",
-                      r.overdue && "shadow-[inset_3px_0_0_var(--mm-danger)]",
-                    )}
-                  >
-                    {selectable && (
-                      <td className="px-3">
-                        <Checkbox
-                          aria-label={`Sélectionner ${r.id}`}
-                          checked={selected}
-                          onCheckedChange={() => {
-                            const n = new Set(sel);
-                            if (n.has(r.id)) n.delete(r.id);
-                            else n.add(r.id);
-                            setSel(n);
-                          }}
-                        />
-                      </td>
-                    )}
-                    {columns.map((c) => (
-                      <td
-                        key={c.key}
-                        className={cn("whitespace-nowrap px-3", c.align === "right" && "text-right tabular", c.mono && "font-mono text-sm")}
-                      >
-                        {c.render ? c.render(r) : String((r as Record<string, unknown>)[c.key] ?? "—")}
-                      </td>
-                    ))}
-                  </tr>
-                );
-              })}
-          </tbody>
-        </table>
-        {!loading && rows.length === 0 && empty}
-      </div>
-    </div>
+    <GridTable
+      caption={caption}
+      columns={cols}
+      rows={gridRows}
+      loading={loading}
+      empty={empty}
+      selectable={selectable}
+      dense={dense}
+      defaultSort={defaultSort ?? null}
+      storageKey={storageKey}
+    />
   );
 }
 

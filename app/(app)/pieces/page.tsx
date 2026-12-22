@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { GridTable } from "@/components/ui/grid-table";
 import { ArrowLeftRight, FileUp, Package, Plus, Search, Warehouse } from "lucide-react";
 import { can, requirePermission } from "@/lib/auth";
 import { listParts, listStores, partFamilies, partsForPicker, storesFor, openWorkOrdersFor, type PartRow } from "@/lib/data/stock";
@@ -11,6 +12,9 @@ import { MovementButton, type MovementKindInput } from "@/components/movement-di
 import { fmtMoney, fmtQty } from "@/lib/format";
 
 export const metadata = { title: "Pièces — Octopus" };
+
+const levelText = (p: PartRow) =>
+  !p.active ? "Désactivé" : p.level === "none" ? "Non stocké" : p.level === "out" ? "Rupture" : p.level === "low" ? "Sous le seuil" : "En stock";
 
 function Level({ p }: { p: PartRow }) {
   if (!p.active) return <Badge tone="neutral">Désactivé</Badge>;
@@ -127,41 +131,39 @@ export default async function PartsPage({
             {rows.length} pièce{rows.length > 1 ? "s" : ""} référencée{rows.length > 1 ? "s" : ""}{store ? ` dans ${store.name}` : ""}
             {rows.length >= 1000 && " (affichage limité aux 1 000 premières : affinez la recherche)"}
           </p>
-          <div className="relative overflow-x-auto rounded-lg border border-border bg-bg max-md:hidden">
-            <table className="w-full border-collapse text-base">
-              <caption className="sr-only">Liste des pièces</caption>
-              <thead className="bg-surface text-left text-sm text-muted">
-                <tr className="border-b border-border">
-                  <th scope="col" className="px-3 py-2 font-medium">Référence</th>
-                  <th scope="col" className="px-3 py-2 font-medium">Désignation</th>
-                  <th scope="col" className="px-3 py-2 font-medium">Famille</th>
-                  <th scope="col" className="px-3 py-2 text-right font-medium">Stock</th>
-                  <th scope="col" className="px-3 py-2 font-medium">Par magasin</th>
-                  <th scope="col" className="px-3 py-2 text-right font-medium">Coût moyen</th>
-                  <th scope="col" className="px-3 py-2 font-medium">État</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((p) => (
-                  <tr key={p.id} className="border-b border-border last:border-b-0 hover:bg-surface">
-                    <td className="px-3 py-2.5 font-mono text-sm">
-                      <Link href={`/pieces/${p.id}`} className="text-accent hover:underline">{p.reference}</Link>
-                    </td>
-                    <td className="px-3 py-2.5">
-                      {p.name}
-                      {p.isCritical && <Badge tone="danger" className="ml-2">Critique</Badge>}
-                    </td>
-                    <td className="px-3 py-2.5 text-sm">{p.family ?? <span className="text-muted">—</span>}</td>
-                    <td className="px-3 py-2.5 text-right font-medium tabular">{p.isStocked ? `${fmtQty(p.totalQty)} ${p.unit}` : "—"}</td>
-                    <td className="px-3 py-2.5 text-sm text-muted">
-                      {p.stores.map((s) => `${s.code} ${fmtQty(s.qty)}`).join(" · ") || "—"}
-                    </td>
-                    <td className="px-3 py-2.5 text-right tabular">{p.avgCostCents ? fmtMoney(Math.round(p.avgCostCents)) : "—"}</td>
-                    <td className="px-3 py-2.5"><Level p={p} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="max-md:hidden">
+            <GridTable
+              caption="Liste des pièces"
+              storageKey="pieces"
+              defaultSort={{ key: "reference", dir: "asc" }}
+              columns={[
+                { key: "reference", label: "Référence", className: "whitespace-nowrap font-mono text-sm" },
+                { key: "name", label: "Désignation", className: "min-w-48" },
+                { key: "family", label: "Famille" },
+                { key: "stock", label: "Stock", align: "right", type: "number" },
+                { key: "stores", label: "Par magasin", className: "text-sm text-muted" },
+                { key: "cost", label: "Coût moyen", align: "right", type: "number" },
+                { key: "level", label: "État" },
+              ]}
+              rows={rows.map((p) => ({
+                key: p.id,
+                cells: {
+                  reference: <Link href={`/pieces/${p.id}`} className="text-accent hover:underline">{p.reference}</Link>,
+                  name: <>{p.name}{p.isCritical && <Badge tone="danger" className="ml-2">Critique</Badge>}</>,
+                  family: p.family ? <span className="text-sm">{p.family}</span> : undefined,
+                  stock: <span className="font-medium">{p.isStocked ? `${fmtQty(p.totalQty)} ${p.unit}` : "—"}</span>,
+                  stores: p.stores.map((s) => `${s.code} ${fmtQty(s.qty)}`).join(" · ") || undefined,
+                  cost: p.avgCostCents ? fmtMoney(Math.round(p.avgCostCents)) : undefined,
+                  level: <Level p={p} />,
+                },
+                sort: {
+                  reference: p.reference, name: p.name, family: p.family, stock: p.isStocked ? p.totalQty : null,
+                  stores: p.stores.map((s) => s.code).join(" "), cost: p.avgCostCents ? p.avgCostCents / 100 : null,
+                  level: levelText(p),
+                },
+                text: { name: `${p.name}${p.isCritical ? " critique" : ""}`, stores: p.stores.map((s) => `${s.code} ${fmtQty(s.qty)}`).join(" ") },
+              }))}
+            />
           </div>
           <ul className="flex flex-col gap-2 md:hidden">
             {rows.map((p) => (

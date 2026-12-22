@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { GridTable } from "@/components/ui/grid-table";
 import { CalendarClock, FileUp, ListChecks, Plus, Search } from "lucide-react";
 import { can, requirePermission } from "@/lib/auth";
 import { lastJobRun, listPlans, todayParis } from "@/lib/data/preventive";
@@ -10,7 +11,7 @@ import { EmptyState, PageHeader } from "@/components/ui/display";
 import { FilterLink } from "@/components/filter-link";
 import { fmtDateTime } from "@/lib/format";
 import { GenerateButton } from "./plan-buttons";
-import { NextDue, PlanStatusBadge, triggerLabel } from "./plan-ui";
+import { NextDue, PlanStatusBadge, fmtDay, triggerLabel } from "./plan-ui";
 
 export const metadata = { title: "Plans préventifs — Octopus" };
 
@@ -96,47 +97,52 @@ export default async function PlansPage({
         </EmptyState>
       ) : (
         <>
-          <div className="relative overflow-x-auto rounded-lg border border-border bg-bg max-md:hidden">
-            <table className="w-full border-collapse text-base">
-              <caption className="sr-only">Plans préventifs</caption>
-              <thead className="bg-surface text-left text-sm text-muted">
-                <tr className="border-b border-border">
-                  <th scope="col" className="px-3 py-2 font-medium">Plan</th>
-                  <th scope="col" className="px-3 py-2 font-medium">Équipement</th>
-                  <th scope="col" className="px-3 py-2 font-medium">Déclenchement</th>
-                  <th scope="col" className="px-3 py-2 font-medium">Prochaine échéance</th>
-                  <th scope="col" className="px-3 py-2 font-medium">BT en cours</th>
-                  <th scope="col" className="px-3 py-2 font-medium">État</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((p) => (
-                  <tr key={p.id} className="border-b border-border align-top last:border-b-0 hover:bg-surface">
-                    <td className="px-3 py-2.5">
-                      <Link href={`/preventif/${p.id}`} className="font-medium text-accent hover:underline">{p.name}</Link>
-                      {p.woType === "regulatory" && <Badge tone="info" className="ml-2">Réglementaire</Badge>}
-                      {p.taskListName && <span className="block text-xs text-muted">Gamme : {p.taskListName}</span>}
-                    </td>
-                    <td className="px-3 py-2.5">
+          <div className="max-md:hidden">
+            <GridTable
+              caption="Plans préventifs"
+              storageKey="preventif"
+              columns={[
+                { key: "name", label: "Plan", className: "min-w-56" },
+                { key: "equipment", label: "Équipement", className: "" },
+                { key: "trigger", label: "Déclenchement", className: "text-sm" },
+                { key: "next", label: "Prochaine échéance", type: "date", className: "" },
+                { key: "wo", label: "BT en cours", className: "whitespace-nowrap text-sm" },
+                { key: "status", label: "État" },
+              ]}
+              rows={rows.map((p) => {
+                const day = p.status === "active" && p.triggerKind === "calendar" ? (p.openWoDueDay ?? p.nextDueDay) : null;
+                const status = p.status === "suspended" ? "Suspendu" : p.status === "draft" ? "Brouillon" : p.late ? "En retard" : "Actif";
+                return {
+                  key: p.id,
+                  className: "align-top",
+                  cells: {
+                    name: (
+                      <>
+                        <Link href={`/preventif/${p.id}`} className="font-medium text-accent hover:underline">{p.name}</Link>
+                        {p.woType === "regulatory" && <Badge tone="info" className="ml-2">Réglementaire</Badge>}
+                        {p.taskListName && <span className="block text-xs text-muted">Gamme : {p.taskListName}</span>}
+                      </>
+                    ),
+                    equipment: (
                       <Link href={`/equipements/${p.equipmentId}`} className="hover:underline">
                         <span className="font-mono text-sm">{p.equipmentCode}</span>
                         <span className="block text-sm text-muted">{p.equipmentName}</span>
                       </Link>
-                    </td>
-                    <td className="px-3 py-2.5 text-sm">{triggerLabel(p)}</td>
-                    <td className="px-3 py-2.5"><NextDue p={p} today={today} /></td>
-                    <td className="px-3 py-2.5 text-sm">
-                      {p.openWoId ? (
-                        <Link href={`/bons/${p.openWoId}`} className="font-mono text-accent hover:underline">{p.openWoNumber}</Link>
-                      ) : (
-                        <span className="text-muted">—</span>
-                      )}
-                    </td>
-                    <td className="px-3 py-2.5"><PlanStatusBadge p={p} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                    ),
+                    trigger: triggerLabel(p),
+                    next: <NextDue p={p} today={today} />,
+                    wo: p.openWoId ? <Link href={`/bons/${p.openWoId}`} className="font-mono text-accent hover:underline">{p.openWoNumber}</Link> : undefined,
+                    status: <PlanStatusBadge p={p} />,
+                  },
+                  sort: { name: p.name, equipment: p.equipmentCode, trigger: triggerLabel(p), next: day, wo: p.openWoNumber, status },
+                  text: {
+                    name: `${p.name} ${p.woType === "regulatory" ? "réglementaire" : "préventif"} ${p.taskListName ?? ""}`,
+                    equipment: `${p.equipmentCode} ${p.equipmentName}`,
+                    next: day ? fmtDay(day) : p.triggerKind === "counter" ? "compteur" : p.triggerKind === "measure" ? "mesure" : "",
+                  },
+                };
+              })}
+            />
           </div>
           <ul className="flex flex-col gap-2 md:hidden">
             {rows.map((p) => (

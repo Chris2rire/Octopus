@@ -9,6 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Field, Input, NativeSelect } from "@/components/ui/field";
 import { Alert, Card } from "@/components/ui/display";
 import { Badge } from "@/components/ui/badge";
+import { GridTable } from "@/components/ui/grid-table";
 import { Dialog, DialogClose } from "@/components/ui/overlays";
 import { useToast } from "@/components/ui/toast";
 import { fmtDateTime } from "@/lib/format";
@@ -119,39 +120,42 @@ export function UsersPanel({ users, roles, sites }: { users: User[]; roles: { id
   const siteName = new Map(sites.map((s) => [s.id, s.name]));
   return (
     <Card title="Utilisateurs" actions={<UserDialog roles={roleOpts} sites={siteOpts} trigger={<Button size="sm"><Plus /> Nouvel utilisateur</Button>} />}>
-      <div className="relative overflow-x-auto">
-        <table className="w-full text-base">
-          <caption className="sr-only">Utilisateurs</caption>
-          <thead>
-            <tr className="border-b border-border text-left text-sm text-muted">
-              <th scope="col" className="py-2 pr-3 font-semibold">Nom</th>
-              <th scope="col" className="py-2 pr-3 font-semibold">Identifiant</th>
-              <th scope="col" className="py-2 pr-3 font-semibold">Profil</th>
-              <th scope="col" className="py-2 pr-3 font-semibold">Sites</th>
-              <th scope="col" className="py-2 pr-3 font-semibold">Dernière connexion</th>
-              <th scope="col" className="py-2 pr-3 font-semibold">État</th>
-              <th scope="col"><span className="sr-only">Actions</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.map((u) => (
-              <tr key={u.id} className="border-b border-border last:border-0">
-                <td className="py-2 pr-3">
-                  {u.fullName}
-                  {u.technicianId && <Badge tone="info" className="ml-2">Intervenant</Badge>}
-                </td>
-                <td className="py-2 pr-3 font-mono text-sm">{u.login}</td>
-                <td className="py-2 pr-3">{roleLabels[u.role] ?? u.role}</td>
-                <td className="py-2 pr-3">{u.allSites ? "Tous" : u.siteIds.map((s) => siteName.get(s)).join(", ") || "—"}</td>
-                <td className="whitespace-nowrap py-2 pr-3 text-muted tabular">{u.lastLoginAt ? fmtDateTime(u.lastLoginAt) : "Jamais"}</td>
-                <td className="py-2 pr-3">{u.active ? <Badge tone="success" dot>Actif</Badge> : <Badge dot>Désactivé</Badge>}</td>
-                <td className="py-1 text-right">
-                  <UserDialog user={u} roles={roleOpts} sites={siteOpts} trigger={<IconButton size="sm" label={`Modifier ${u.fullName}`} icon={<Pencil />} />} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="-m-4">
+        <GridTable
+          caption="Utilisateurs"
+          storageKey="utilisateurs"
+          bare
+          defaultSort={{ key: "name", dir: "asc" }}
+          columns={[
+            { key: "name", label: "Nom" },
+            { key: "login", label: "Identifiant", className: "whitespace-nowrap font-mono text-sm" },
+            { key: "role", label: "Profil" },
+            { key: "sites", label: "Sites" },
+            { key: "last", label: "Dernière connexion", type: "date", className: "whitespace-nowrap text-muted tabular" },
+            { key: "state", label: "État" },
+            { key: "actions", label: "Actions", sortable: false, filterable: false },
+          ]}
+          rows={users.map((u) => {
+            const sitesText = u.allSites ? "Tous" : u.siteIds.map((x) => siteName.get(x)).join(", ");
+            return {
+              key: u.id,
+              cells: {
+                name: <>{u.fullName}{u.technicianId && <Badge tone="info" className="ml-2">Intervenant</Badge>}</>,
+                login: u.login,
+                role: roleLabels[u.role] ?? u.role,
+                sites: sitesText || undefined,
+                last: u.lastLoginAt ? fmtDateTime(u.lastLoginAt) : "Jamais",
+                state: u.active ? <Badge tone="success" dot>Actif</Badge> : <Badge dot>Désactivé</Badge>,
+                actions: <UserDialog user={u} roles={roleOpts} sites={siteOpts} trigger={<IconButton size="sm" label={`Modifier ${u.fullName}`} icon={<Pencil />} />} />,
+              },
+              sort: {
+                name: u.fullName, login: u.login, role: roleLabels[u.role] ?? u.role, sites: sitesText,
+                last: u.lastLoginAt ? new Date(u.lastLoginAt).toISOString() : null, state: u.active ? "Actif" : "Désactivé",
+              },
+              text: { name: `${u.fullName}${u.technicianId ? " intervenant" : ""}`, last: u.lastLoginAt ? fmtDateTime(u.lastLoginAt) : "Jamais" },
+            };
+          })}
+        />
       </div>
     </Card>
   );

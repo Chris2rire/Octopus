@@ -14,11 +14,11 @@ const columns: Column<EquipmentRow>[] = [
   { key: "familyName", header: "Famille" },
   { key: "locationName", header: "Emplacement", render: (r) => <span className="block max-w-[240px] truncate">{r.locationName ?? "—"}</span> },
   { key: "siteName", header: "Site" },
-  { key: "criticality", header: "Criticité", align: "right" },
-  { key: "openWorkOrders", header: "BT ouverts", align: "right", render: (r) => (r.openWorkOrders ? <span className="font-semibold">{r.openWorkOrders}</span> : <span className="text-disabled">0</span>) },
-  { key: "status", header: "État", render: (r) => <Badge tone={statusTone[r.status]} dot>{statusLabel[r.status]}</Badge> },
+  { key: "criticality", header: "Criticité", align: "right", type: "number" },
+  { key: "openWorkOrders", header: "BT ouverts", align: "right", type: "number", render: (r) => (r.openWorkOrders ? <span className="font-semibold">{r.openWorkOrders}</span> : <span className="text-disabled">0</span>) },
+  { key: "status", header: "État", value: (r) => statusLabel[r.status], render: (r) => <Badge tone={statusTone[r.status]} dot>{statusLabel[r.status]}</Badge> },
 ];
 
 export function EquipmentTable({ rows, empty }: { rows: EquipmentRow[]; empty: React.ReactNode }) {
-  return <DataTable caption="Équipements" columns={columns} rows={rows} empty={empty} />;
+  return <DataTable caption="Équipements" columns={columns} rows={rows} empty={empty} storageKey="equipements" />;
 }

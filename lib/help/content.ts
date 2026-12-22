@@ -61,6 +61,20 @@ export const TOPICS: HelpTopic[] = [
           ] },
         ],
       },
+      {
+        title: "Trier et filtrer les tableaux",
+        blocks: [
+          { list: [
+            "Cliquez sur le titre d'une colonne pour trier : une fois croissant, une deuxième fois décroissant, une troisième fois pour revenir à l'ordre d'origine. La flèche indique la colonne et le sens du tri.",
+            "Tapez dans la case « Filtrer… » sous un titre pour ne garder que les lignes qui contiennent ce texte. Les majuscules et les accents ne comptent pas : « planifie » trouve « Planifié ».",
+            "Plusieurs mots dans une case : toutes les lignes qui contiennent tous ces mots. « =texte » : valeur exacte.",
+            "Colonnes de nombres (stock, coût, durée…) : « >10 », « >=5 », « <3 » ou « =0 ».",
+            "Les filtres de plusieurs colonnes se cumulent. Le bandeau au-dessus du tableau indique le nombre de lignes affichées et permet d'effacer tous les filtres ; la croix d'une case efface son filtre.",
+            "Le tri et les filtres sont gardés quand vous ouvrez une fiche puis revenez à la liste, jusqu'à la fermeture du navigateur.",
+          ] },
+          { tip: "Le filtre porte sur les lignes chargées à l'écran. Pour les très longues listes (bons de travail, demandes), commencez par les onglets ou la recherche en haut de la page." },
+        ],
+      },
     ],
     related: ["premiers-pas", "profils", "glossaire"],
   },
@@ -313,6 +327,7 @@ export const TOPICS: HelpTopic[] = [
             ["Je ne peux pas clôturer un BT.", "Il faut au moins un temps saisi et un compte rendu, et le BT doit avoir commencé (En cours, En attente pièces ou Terminé)."],
             ["Le chronomètre refuse de démarrer.", "Vous avez déjà un chronomètre ouvert sur un autre BT : arrêtez-le d'abord."],
             ["Un plan préventif ne crée pas de BT.", "Vérifiez qu'il est « Actif », qu'il n'a pas déjà un BT ouvert, et que la tâche planifiée de création est active."],
+            ["Comment trier ou filtrer une liste ?", "Cliquez sur le titre d'une colonne pour trier, ou tapez dans la case « Filtrer… » sous le titre (voir « Comprendre Octopus › Trier et filtrer les tableaux »)."],
             ["Comment imprimer un BT ?", "Sur la fiche du BT, bouton « Imprimer le BT ». Pour un PDF, choisissez « Enregistrer au format PDF » comme imprimante."],
             ["J'ai oublié mon mot de passe.", "L'administrateur peut vous en donner un nouveau dans Paramétrage › Utilisateurs ; changez-le ensuite dans Mon compte."],
           ] },

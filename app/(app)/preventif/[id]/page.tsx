@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { GridTable } from "@/components/ui/grid-table";
 import { notFound } from "next/navigation";
 import { Pencil } from "lucide-react";
 import { can, requirePermission } from "@/lib/auth";
@@ -7,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Alert, Breadcrumb, Card, DescriptionList } from "@/components/ui/display";
 import { fmtDateTime, fmtMinutes, fmtQty } from "@/lib/format";
-import { StatusBadge } from "@/components/ui/badge";
+import { StatusBadge, statusLabels } from "@/components/ui/badge";
 import { PlanStatusButton } from "../plan-buttons";
 import { NextDue, PlanStatusBadge, fmtDay, triggerLabel } from "../plan-ui";
 
@@ -138,30 +139,31 @@ export default async function PlanPage({ params, searchParams }: { params: Promi
         {p.history.length === 0 ? (
           <p className="text-base text-muted">Aucun bon de travail créé par ce plan pour l&apos;instant.</p>
         ) : (
-          <div className="relative -mx-1 overflow-x-auto">
-            <table className="w-full min-w-[520px] border-collapse text-base">
-              <caption className="sr-only">Bons de travail créés par ce plan</caption>
-              <thead className="text-left text-sm text-muted">
-                <tr className="border-b border-border">
-                  <th scope="col" className="px-2 py-2 font-medium">Bon</th>
-                  <th scope="col" className="px-2 py-2 font-medium">Échéance</th>
-                  <th scope="col" className="px-2 py-2 font-medium">Statut</th>
-                  <th scope="col" className="px-2 py-2 font-medium">Clôturé le</th>
-                  <th scope="col" className="px-2 py-2 text-right font-medium">Temps passé</th>
-                </tr>
-              </thead>
-              <tbody>
-                {p.history.map((h) => (
-                  <tr key={h.id} className="border-b border-border last:border-b-0">
-                    <td className="px-2 py-2"><Link href={`/bons/${h.id}`} className="font-mono text-accent hover:underline">{h.number}</Link></td>
-                    <td className="px-2 py-2 tabular">{h.dueDay ? fmtDay(h.dueDay) : "—"}</td>
-                    <td className="px-2 py-2"><StatusBadge kind="work_order" status={h.status as never} /></td>
-                    <td className="px-2 py-2 tabular">{h.closedAt ? fmtDateTime(h.closedAt) : "—"}</td>
-                    <td className="px-2 py-2 text-right tabular">{h.minutes ? fmtMinutes(h.minutes) : "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="-m-4">
+            <GridTable
+              caption="Bons de travail créés par ce plan"
+              bare
+              minWidth="520px"
+              columns={[
+                { key: "number", label: "Bon", className: "whitespace-nowrap font-mono" },
+                { key: "due", label: "Échéance", type: "date", className: "whitespace-nowrap tabular" },
+                { key: "status", label: "Statut" },
+                { key: "closed", label: "Clôturé le", type: "date", className: "whitespace-nowrap tabular" },
+                { key: "minutes", label: "Temps passé", align: "right", type: "number" },
+              ]}
+              rows={p.history.map((h) => ({
+                key: h.id,
+                cells: {
+                  number: <Link href={`/bons/${h.id}`} className="text-accent hover:underline">{h.number}</Link>,
+                  due: h.dueDay ? fmtDay(h.dueDay) : undefined,
+                  status: <StatusBadge kind="work_order" status={h.status as never} />,
+                  closed: h.closedAt ? fmtDateTime(h.closedAt) : undefined,
+                  minutes: h.minutes ? fmtMinutes(h.minutes) : undefined,
+                },
+                sort: { number: h.number, due: h.dueDay, status: (statusLabels.work_order as Record<string, string>)[h.status] ?? h.status, closed: h.closedAt ? new Date(h.closedAt).toISOString() : null, minutes: h.minutes ? h.minutes / 60 : null },
+                text: { due: h.dueDay ? fmtDay(h.dueDay) : "", closed: h.closedAt ? fmtDateTime(h.closedAt) : "", minutes: h.minutes ? fmtMinutes(h.minutes) : "" },
+              }))}
+            />
           </div>
         )}
       </Card>

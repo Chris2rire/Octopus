@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { GridTable } from "@/components/ui/grid-table";
 import { Warehouse } from "lucide-react";
 import { can, requirePermission } from "@/lib/auth";
 import { listStores } from "@/lib/data/stock";
@@ -29,50 +30,44 @@ export default async function StoresPage() {
           Créez au moins un magasin pour pouvoir enregistrer du stock.
         </EmptyState>
       ) : (
-        <div className="relative overflow-x-auto rounded-lg border border-border bg-bg">
-          <table className="w-full min-w-[640px] border-collapse text-base">
-            <caption className="sr-only">Liste des magasins</caption>
-            <thead className="bg-surface text-left text-sm text-muted">
-              <tr className="border-b border-border">
-                <th scope="col" className="px-3 py-2 font-medium">Code</th>
-                <th scope="col" className="px-3 py-2 font-medium">Nom</th>
-                {multiSite && <th scope="col" className="px-3 py-2 font-medium">Site</th>}
-                <th scope="col" className="px-3 py-2 text-right font-medium">Pièces en stock</th>
-                <th scope="col" className="px-3 py-2 text-right font-medium">Valeur</th>
-                <th scope="col" className="px-3 py-2 font-medium">Alertes</th>
-                {canEdit && <th scope="col" className="px-3 py-2"><span className="sr-only">Actions</span></th>}
-              </tr>
-            </thead>
-            <tbody>
-              {stores.map((s) => (
-                <tr key={s.id} className="border-b border-border last:border-b-0">
-                  <td className="px-3 py-2.5 font-mono text-sm">{s.code}</td>
-                  <td className="px-3 py-2.5">
-                    <Link href={`/pieces?magasin=${s.id}`} className="font-medium text-accent hover:underline">{s.name}</Link>
-                    {!s.active && <Badge tone="neutral" className="ml-2">Désactivé</Badge>}
-                  </td>
-                  {multiSite && <td className="px-3 py-2.5">{s.siteName}</td>}
-                  <td className="px-3 py-2.5 text-right tabular">{s.partCount}</td>
-                  <td className="px-3 py-2.5 text-right tabular">{fmtMoney(Math.round(s.valueCents))}</td>
-                  <td className="px-3 py-2.5">
-                    {s.alertCount > 0 ? (
-                      <Link href={`/pieces?magasin=${s.id}&alerte=seuil`} className="hover:underline">
-                        <Badge tone="warning" dot>{s.alertCount} sous le seuil</Badge>
-                      </Link>
-                    ) : (
-                      <span className="text-sm text-muted">—</span>
-                    )}
-                  </td>
-                  {canEdit && (
-                    <td className="px-3 py-2.5 text-right">
-                      <StoreDialogButton sites={sites} store={{ id: s.id, siteId: s.siteId, code: s.code, name: s.name, active: s.active }} />
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <GridTable
+          caption="Liste des magasins"
+          storageKey="magasins"
+          defaultSort={{ key: "code", dir: "asc" }}
+          minWidth="640px"
+          columns={[
+            { key: "code", label: "Code", className: "whitespace-nowrap font-mono text-sm" },
+            { key: "name", label: "Nom" },
+            ...(multiSite ? [{ key: "site", label: "Site" }] : []),
+            { key: "parts", label: "Pièces en stock", align: "right" as const, type: "number" as const },
+            { key: "value", label: "Valeur", align: "right" as const, type: "number" as const },
+            { key: "alerts", label: "Alertes", type: "number" as const },
+            ...(canEdit ? [{ key: "actions", label: "Actions", sortable: false, filterable: false }] : []),
+          ]}
+          rows={stores.map((s) => ({
+            key: s.id,
+            cells: {
+              code: s.code,
+              name: (
+                <>
+                  <Link href={`/pieces?magasin=${s.id}`} className="font-medium text-accent hover:underline">{s.name}</Link>
+                  {!s.active && <Badge tone="neutral" className="ml-2">Désactivé</Badge>}
+                </>
+              ),
+              site: s.siteName,
+              parts: String(s.partCount),
+              value: fmtMoney(Math.round(s.valueCents)),
+              alerts: s.alertCount > 0 ? (
+                <Link href={`/pieces?magasin=${s.id}&alerte=seuil`} className="hover:underline">
+                  <Badge tone="warning" dot>{s.alertCount} sous le seuil</Badge>
+                </Link>
+              ) : undefined,
+              actions: <StoreDialogButton sites={sites} store={{ id: s.id, siteId: s.siteId, code: s.code, name: s.name, active: s.active }} />,
+            },
+            sort: { code: s.code, name: s.name, site: s.siteName, parts: s.partCount, value: s.valueCents / 100, alerts: s.alertCount || null },
+            text: { name: `${s.name}${s.active ? "" : " désactivé"}` },
+          }))}
+        />
       )}
     </div>
   );
