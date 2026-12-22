@@ -241,6 +241,7 @@ export const TOPICS: HelpTopic[] = [
           { defs: [
             ["Stock", "Chaque pièce a un seul stock (un par site si vous en avez plusieurs) et un emplacement de rangement : allée, étagère, tiroir."],
             ["Seuil minimum", "En dessous, la pièce passe « Sous le seuil » (alerte) ; à zéro, elle est « En rupture »."],
+            ["Stock vide", "Stock à zéro pour une pièce sans seuil minimum : pas d'alerte, mais elle n'est pas « En stock ». Donnez-lui un seuil si elle doit toujours être disponible."],
             ["Quantité à recommander", "La quantité conseillée lors d'une commande."],
             ["Prix moyen (CMUP)", "Le coût moyen pondéré, recalculé à chaque entrée. C'est lui qui valorise le stock et les pièces consommées sur les BT."],
             ["Pièce critique", "Une pièce dont l'absence arrête une machine : à surveiller en priorité."],
@@ -859,8 +860,8 @@ export const TOPICS: HelpTopic[] = [
         title: "La liste",
         blocks: [
           { list: [
-            "Le stock, l'emplacement de rangement, l'état (En stock, Sous le seuil, Rupture) et le coût moyen de chaque pièce.",
-            "Filtre par famille, et filtres rapides : Sous le seuil (ce qu'il faut recommander), En rupture, Critiques, Désactivés.",
+            "Le stock, l'emplacement de rangement, l'état (En stock, Sous le seuil, Rupture, Stock vide) et le coût moyen de chaque pièce.",
+            "Filtre par famille, et filtres rapides : Sous le seuil (ce qu'il faut recommander), En rupture, Stock à zéro, Critiques, Désactivés.",
           ] },
         ],
       },

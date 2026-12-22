@@ -72,6 +72,19 @@ await p.getByText("B-03-02").first().waitFor();
 await p.getByText("5 u").first().waitFor();
 step("création d'une pièce avec stock initial ; référence en double refusée");
 
+// Pièce sans stock ni seuil : « Stock vide », jamais « En stock ».
+await go(p, BASE + "/pieces/nouveau");
+await p.getByLabel(/^Référence/).fill("VIS-M8-30");
+await p.getByLabel(/^Désignation/).fill("Vis H M8 x 30");
+await p.getByRole("button", { name: "Créer la pièce" }).click();
+await p.waitForURL(/\/pieces\/[0-9a-f-]{36}$/);
+await p.getByText("Stock vide").first().waitFor();
+await go(p, BASE + "/pieces?alerte=vide");
+await row(p, "VIS-M8-30").getByText("Stock vide").waitFor();
+await row(p, "CONT-LC1D18").getByText("Rupture").waitFor();
+assert((await row(p, "VIS-M8-30").getByText("En stock").count()) === 0, "pas « En stock » à zéro");
+step("pièce à zéro sans seuil : « Stock vide », filtre « Stock à zéro »");
+
 // Entrée sur la pièce en rupture : CMUP et fin d'alerte
 await go(p, BASE + "/pieces?q=CONT-LC1D18");
 await p.getByRole("link", { name: "CONT-LC1D18" }).click();
@@ -88,7 +101,7 @@ await dlg.waitFor({ state: "detached" });
 await p.reload(); await p.waitForLoadState("networkidle");
 await p.getByRole("definition").filter({ hasText: "3 u" }).first().waitFor();
 await p.getByText("70,00 €").first().waitFor(); // 0 u à 64 € + 3 u à 70 € : CMUP 70 €
-assert((await navCount()) === "1", "plus qu'une alerte dans le menu");
+assert((await navCount()) === "1", "plus qu'une alerte dans le menu (le stock vide sans seuil n'est pas une alerte)");
 step("entrée : stock, coût moyen pondéré et alertes mis à jour");
 
 // Sortie trop grande, correction sans motif, transfert

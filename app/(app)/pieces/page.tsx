@@ -14,13 +14,14 @@ import { fmtMoney, fmtQty } from "@/lib/format";
 export const metadata = { title: "Pièces — Octopus" };
 
 const levelText = (p: PartRow) =>
-  !p.active ? "Désactivé" : p.level === "none" ? "Non stocké" : p.level === "out" ? "Rupture" : p.level === "low" ? "Sous le seuil" : "En stock";
+  !p.active ? "Désactivé" : p.level === "none" ? "Non stocké" : p.level === "out" ? "Rupture" : p.level === "empty" ? "Stock vide" : p.level === "low" ? "Sous le seuil" : "En stock";
 
 function Level({ p }: { p: PartRow }) {
   if (!p.active) return <Badge tone="neutral">Désactivé</Badge>;
   if (p.level === "none") return <span className="text-sm text-muted">Non stocké</span>;
   if (p.level === "out") return <Badge tone="danger" dot>Rupture</Badge>;
   if (p.level === "low") return <Badge tone="warning" dot>Sous le seuil</Badge>;
+  if (p.level === "empty") return <Badge tone="neutral" dot>Stock vide</Badge>;
   return <Badge tone="success" dot>En stock</Badge>;
 }
 
@@ -31,7 +32,7 @@ export default async function PartsPage({
 }) {
   const user = await requirePermission("stock", "read");
   const sp = await searchParams;
-  const alert = sp.alerte === "rupture" || sp.alerte === "seuil" ? sp.alerte : undefined;
+  const alert = sp.alerte === "rupture" || sp.alerte === "seuil" || sp.alerte === "vide" ? sp.alerte : undefined;
   const canUpdate = can(user, "stock", "update");
   const canMove = can(user, "stock", "create") || canUpdate;
   const [rows, families] = await Promise.all([
@@ -101,6 +102,7 @@ export default async function PartsPage({
         </form>
         <FilterLink param="alerte" value="seuil" label="Sous le seuil" current={sp.alerte} extra={{ ...keep, alerte: undefined }} />
         <FilterLink param="alerte" value="rupture" label="En rupture" current={sp.alerte} extra={{ ...keep, alerte: undefined }} />
+        <FilterLink param="alerte" value="vide" label="Stock à zéro" current={sp.alerte} extra={{ ...keep, alerte: undefined }} />
         <FilterLink param="critique" value="1" label="Critiques" current={sp.critique} extra={{ ...keep, critique: undefined }} />
         <FilterLink param="inactifs" value="1" label="Désactivés" current={sp.inactifs} extra={{ ...keep, inactifs: undefined }} />
       </div>

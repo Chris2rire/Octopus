@@ -36,7 +36,8 @@ export async function siteStoreId(tx: Tx, siteId: string): Promise<string> {
 
 /* ---------------- Articles ---------------- */
 
-export type StockLevel = "ok" | "low" | "out" | "none";
+/** ok : en stock ; low : sous le seuil ; out : rupture (seuil défini) ; empty : stock à zéro sans seuil ; none : non géré en stock. */
+export type StockLevel = "ok" | "low" | "out" | "empty" | "none";
 
 export type PartRow = {
   id: string; reference: string; name: string; family: string | null; unit: string; isCritical: boolean; isStocked: boolean; active: boolean;
@@ -50,11 +51,12 @@ const levelSql = sql`
     when not p.is_stocked then 'none'
     when bool_or(ps.min_quantity > 0 and ps.quantity = 0) or (coalesce(sum(ps.quantity), 0) = 0 and bool_or(ps.min_quantity > 0)) then 'out'
     when bool_or(ps.min_quantity > 0 and ps.quantity <= ps.min_quantity) then 'low'
+    when coalesce(sum(ps.quantity), 0) <= 0 then 'empty'
     else 'ok' end`;
 
 export async function listParts(
   user: CurrentUser,
-  f: { q?: string; family?: string; alert?: "seuil" | "rupture"; critical?: boolean; inactive?: boolean } = {},
+  f: { q?: string; family?: string; alert?: "seuil" | "rupture" | "vide"; critical?: boolean; inactive?: boolean } = {},
 ) {
   const sites = visibleSites(user);
   const q = f.q?.trim() ? `%${f.q.trim()}%` : null;
@@ -78,6 +80,7 @@ export async function listParts(
     order by p.reference
     limit 1000`;
   if (f.alert === "rupture") return rows.filter((r) => r.level === "out");
+  if (f.alert === "vide") return rows.filter((r) => r.level === "out" || r.level === "empty");
   if (f.alert === "seuil") return rows.filter((r) => r.level === "out" || r.level === "low");
   return rows;
 }

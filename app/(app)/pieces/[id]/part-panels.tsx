@@ -20,12 +20,15 @@ import { linkEquipmentAction, stockSettingsAction, unlinkEquipmentAction } from 
 
 function stateOf(l: PartStockLine) {
   const below = l.minQuantity > 0 && l.quantity <= l.minQuantity;
-  return { below, label: below ? (l.quantity === 0 ? "Rupture" : "Sous le seuil") : "OK" };
+  const empty = !below && l.quantity <= 0;
+  return { below, empty, label: below ? (l.quantity <= 0 ? "Rupture" : "Sous le seuil") : empty ? "Stock vide" : "En stock" };
 }
 
 function StateBadge({ l }: { l: PartStockLine }) {
   const st = stateOf(l);
-  return st.below ? <Badge tone={l.quantity === 0 ? "danger" : "warning"} dot>{st.label}</Badge> : <Badge tone="success" dot>OK</Badge>;
+  if (st.below) return <Badge tone={l.quantity <= 0 ? "danger" : "warning"} dot>{st.label}</Badge>;
+  if (st.empty) return <Badge tone="neutral" dot>Stock vide</Badge>;
+  return <Badge tone="success" dot>En stock</Badge>;
 }
 
 export function StockTable({ partId, unit, lines, canUpdate }: { partId: string; unit: string; lines: PartStockLine[]; canUpdate: boolean }) {
