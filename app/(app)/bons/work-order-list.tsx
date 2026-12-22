@@ -18,12 +18,12 @@ const columns: Column<WorkOrderRow>[] = [
   { key: "number", header: "N°", mono: true, render: (r) => <Link href={`/bons/${r.id}`} className="font-semibold text-accent hover:underline">{r.number}</Link> },
   { key: "title", header: "Intitulé", render: (r) => <span className="block max-w-[320px] truncate" title={r.title}>{r.title}</span> },
   { key: "equipment", header: "Équipement", value: (r) => r.equipmentCode, text: (r) => [r.equipmentCode, r.equipmentName].filter(Boolean).join(" "), render: (r) => (r.equipmentCode ? <span className="font-mono text-sm" title={r.equipmentName ?? ""}>{r.equipmentCode}</span> : "—") },
-  { key: "woType", header: "Type", value: (r) => woTypeLabel[r.woType], render: (r) => <Badge tone={typeTone[r.woType]}>{woTypeLabel[r.woType]}</Badge> },
-  { key: "priority", header: "Priorité", text: (r) => priorityLabel[r.priority], render: (r) => <PriorityIndicator level={r.priority} /> },
-  { key: "technician", header: "Intervenant", render: (r) => r.technician ?? <span className="text-muted">Non affecté</span> },
+  { key: "woType", header: "Type", choice: true, value: (r) => woTypeLabel[r.woType], render: (r) => <Badge tone={typeTone[r.woType]}>{woTypeLabel[r.woType]}</Badge> },
+  { key: "priority", header: "Priorité", choice: true, text: (r) => priorityLabel[r.priority], render: (r) => <PriorityIndicator level={r.priority} /> },
+  { key: "technician", header: "Intervenant", choice: true, render: (r) => r.technician ?? <span className="text-muted">Non affecté</span> },
   { key: "dueAt", header: "Échéance", align: "right", type: "date", value: (r) => iso(r.dueAt), text: (r) => (r.dueAt ? fmtDate(r.dueAt) : ""), render: (r) => <span className={cn(r.overdue && "font-semibold text-danger")}>{r.overdue && <span className="sr-only">En retard : </span>}{fmtDate(r.dueAt)}</span> },
   { key: "plannedMinutes", header: "Prévu", align: "right", type: "number", value: (r) => r.plannedMinutes || null, text: (r) => (r.plannedMinutes ? fmtMinutes(r.plannedMinutes) : ""), render: (r) => (r.plannedMinutes ? fmtMinutes(r.plannedMinutes) : "—") },
-  { key: "status", header: "Statut", value: (r) => statusOrder.indexOf(r.status), text: (r) => statusLabels.work_order[r.status], render: (r) => <StatusBadge kind="work_order" status={r.status} /> },
+  { key: "status", header: "Statut", choice: true, value: (r) => statusOrder.indexOf(r.status), text: (r) => statusLabels.work_order[r.status], render: (r) => <StatusBadge kind="work_order" status={r.status} /> },
 ];
 
 /** Tableau sur grand écran, cartes sur tablette et téléphone. */

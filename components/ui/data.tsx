@@ -16,6 +16,8 @@ export type Column<R> = {
   sortable?: boolean;
   filterable?: boolean;
   type?: GridColumn["type"];
+  /** Valeurs à choix : filtre en liste déroulante (le texte filtré est `text`, sinon `value`, sinon la propriété). */
+  choice?: boolean;
   width?: string;
   render?: (row: R) => React.ReactNode;
   /** Valeur de tri (par défaut : la propriété `key` de la ligne). */
@@ -46,7 +48,7 @@ export function DataTable<R extends { id: string; overdue?: boolean }>({
   storageKey?: string;
 }) {
   const cols: GridColumn[] = columns.map((c) => ({
-    key: c.key, label: c.header, align: c.align, type: c.type, sortable: c.sortable, filterable: c.filterable, width: c.width,
+    key: c.key, label: c.header, align: c.align, type: c.type, choice: c.choice, sortable: c.sortable, filterable: c.filterable, width: c.width,
     className: cn("whitespace-nowrap", c.mono && "font-mono text-sm"),
   }));
   const gridRows: GridRow[] = rows.map((r) => {

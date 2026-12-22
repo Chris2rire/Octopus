@@ -68,6 +68,7 @@ export const TOPICS: HelpTopic[] = [
             "Cliquez sur le titre d'une colonne pour trier : une fois croissant, une deuxième fois décroissant, une troisième fois pour revenir à l'ordre d'origine. La flèche indique la colonne et le sens du tri.",
             "Tapez dans la case « Filtrer… » sous un titre pour ne garder que les lignes qui contiennent ce texte. Les majuscules et les accents ne comptent pas : « planifie » trouve « Planifié ».",
             "Plusieurs mots dans une case : toutes les lignes qui contiennent tous ces mots. « =texte » : valeur exacte.",
+            "Colonnes à choix (statut, type, priorité, site, intervenant, famille…) : la case est une liste déroulante des valeurs présentes dans le tableau, avec le nombre de lignes de chacune. « Tous » enlève le filtre.",
             "Colonnes de nombres (stock, coût, durée…) : « >10 », « >=5 », « <3 » ou « =0 ».",
             "Les filtres de plusieurs colonnes se cumulent. Le bandeau au-dessus du tableau indique le nombre de lignes affichées et permet d'effacer tous les filtres ; la croix d'une case efface son filtre.",
             "Le tri et les filtres sont gardés quand vous ouvrez une fiche puis revenez à la liste, jusqu'à la fermeture du navigateur.",
@@ -300,7 +301,7 @@ export const TOPICS: HelpTopic[] = [
             ["Plan préventif", "Carte « Documents » de la fiche du plan : mode opératoire, check-list, consignes de sécurité."],
             ["Bon de travail", "Carte « Documents » : ceux joints au bon, ceux repris du plan préventif et ceux de l'équipement. La colonne « Provenance » dit d'où vient chacun."],
           ] },
-          { p: "Chaque liste est un tableau : cliquez sur un en-tête pour trier, tapez dans la ligne sous les en-têtes pour filtrer." },
+          { p: "Chaque liste est un tableau : cliquez sur un en-tête pour trier, tapez ou choisissez une valeur dans la ligne sous les en-têtes pour filtrer." },
         ],
       },
       {

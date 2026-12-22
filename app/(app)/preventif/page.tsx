@@ -104,10 +104,10 @@ export default async function PlansPage({
               columns={[
                 { key: "name", label: "Plan", className: "min-w-56" },
                 { key: "equipment", label: "Équipement", className: "" },
-                { key: "trigger", label: "Déclenchement", className: "text-sm" },
+                { key: "trigger", label: "Déclenchement", choice: true, className: "text-sm" },
                 { key: "next", label: "Prochaine échéance", type: "date", className: "" },
                 { key: "wo", label: "BT en cours", className: "whitespace-nowrap text-sm" },
-                { key: "status", label: "État" },
+                { key: "status", label: "État", choice: true },
               ]}
               rows={rows.map((p) => {
                 const day = p.status === "active" && p.triggerKind === "calendar" ? (p.openWoDueDay ?? p.nextDueDay) : null;

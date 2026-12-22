@@ -76,8 +76,8 @@ export default async function TechniciansPage({ searchParams }: { searchParams: 
               defaultSort={{ key: "name", dir: "asc" }}
               columns={[
                 { key: "name", label: "Nom", className: "" },
-                { key: "site", label: "Site" },
-                { key: "team", label: "Équipe" },
+                { key: "site", label: "Site", choice: true },
+                { key: "team", label: "Équipe", choice: true },
                 { key: "capacity", label: "Capacité / jour", align: "right", type: "number" },
                 { key: "cost", label: "Coût horaire", align: "right", type: "number" },
                 { key: "availability", label: "Disponibilité", className: "" },

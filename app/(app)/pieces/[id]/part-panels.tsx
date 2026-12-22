@@ -63,12 +63,12 @@ export function StockTable({ partId, unit, lines, canUpdate }: { partId: string;
             bare
             minWidth="560px"
             columns={[
-              { key: "site", label: "Site" },
+              { key: "site", label: "Site", choice: true },
               { key: "bin", label: "Emplacement" },
               { key: "qty", label: "Stock", align: "right", type: "number" },
               { key: "min", label: "Seuil mini", align: "right", type: "number" },
               { key: "reorder", label: "À recommander", align: "right", type: "number" },
-              { key: "state", label: "État" },
+              { key: "state", label: "État", choice: true },
               ...(canUpdate ? [{ key: "actions", label: "Réglages", sortable: false, filterable: false }] : []),
             ]}
             rows={lines.map((l) => ({
@@ -240,13 +240,13 @@ export function MovementList({ movements, showPart, storageKey }: { movements: M
         storageKey={storageKey}
         columns={[
           { key: "at", label: "Date", type: "date", className: "whitespace-nowrap text-sm tabular" },
-          { key: "kind", label: "Type" },
+          { key: "kind", label: "Type", choice: true },
           ...(showPart ? [{ key: "part", label: "Pièce", className: "" }] : []),
-          ...(multiSite ? [{ key: "site", label: "Site" }] : []),
+          ...(multiSite ? [{ key: "site", label: "Site", choice: true }] : []),
           { key: "qty", label: "Quantité", align: "right" as const, type: "number" as const },
           { key: "cost", label: "Coût unitaire", align: "right" as const, type: "number" as const, className: "whitespace-nowrap text-sm" },
           { key: "ref", label: "Bon / commentaire", className: "max-w-64 text-sm" },
-          { key: "user", label: "Par", className: "text-sm text-muted" },
+          { key: "user", label: "Par", choice: true, className: "text-sm text-muted" },
         ]}
         rows={movements.map((m) => ({
           key: m.id,

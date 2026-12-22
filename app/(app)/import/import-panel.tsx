@@ -198,7 +198,7 @@ export function ImportPanel({ kind }: { kind: ImportKind }) {
                     bare
                     columns={[
                       { key: "line", label: "Ligne", type: "number", className: "whitespace-nowrap tabular text-muted" },
-                      { key: "action", label: "Action" },
+                      { key: "action", label: "Action", choice: true },
                       { key: "label", label: "Élément", className: "max-w-[360px] truncate" },
                       { key: "message", label: "Détail", className: "" },
                     ]}

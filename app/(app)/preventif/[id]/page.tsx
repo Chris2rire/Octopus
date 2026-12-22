@@ -159,7 +159,7 @@ export default async function PlanPage({ params, searchParams }: { params: Promi
               columns={[
                 { key: "number", label: "Bon", className: "whitespace-nowrap font-mono" },
                 { key: "due", label: "Échéance", type: "date", className: "whitespace-nowrap tabular" },
-                { key: "status", label: "Statut" },
+                { key: "status", label: "Statut", choice: true },
                 { key: "closed", label: "Clôturé le", type: "date", className: "whitespace-nowrap tabular" },
                 { key: "minutes", label: "Temps passé", align: "right", type: "number" },
               ]}

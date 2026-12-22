@@ -48,8 +48,8 @@ export default async function JobHistoryPage({ params }: { params: Promise<{ key
           columns={[
             { key: "start", label: "Début", type: "date", className: "whitespace-nowrap tabular" },
             { key: "duration", label: "Durée", type: "number", className: "whitespace-nowrap tabular" },
-            { key: "result", label: "Résultat" },
-            { key: "source", label: "Origine", className: "text-muted" },
+            { key: "result", label: "Résultat", choice: true },
+            { key: "source", label: "Origine", choice: true, className: "text-muted" },
             { key: "detail", label: "Détail", className: "min-w-64" },
           ]}
           rows={runs.map((r) => {

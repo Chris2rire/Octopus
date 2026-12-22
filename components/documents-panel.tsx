@@ -161,11 +161,11 @@ export function DocumentsPanel({
       ),
       text: (d) => `${d.title} ${d.fileName}`,
     },
-    { key: "ext", header: "Type" },
+    { key: "ext", header: "Type", choice: true },
     { key: "sizeBytes", header: "Taille", align: "right", type: "number", render: (d) => <span className="tabular">{fmtBytes(d.sizeBytes)}</span>, text: (d) => fmtBytes(d.sizeBytes) },
     ...(showOrigin
       ? [{
-          key: "origin", header: "Provenance",
+          key: "origin", header: "Provenance", choice: true,
           render: (d: DocumentRow) => <Badge tone={originTone[d.origin]}>{originLabel[d.origin]}</Badge>,
           value: (d: DocumentRow) => originLabel[d.origin], text: (d: DocumentRow) => originLabel[d.origin],
         }]

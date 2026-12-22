@@ -129,12 +129,12 @@ export default async function PartsPage({
               columns={[
                 { key: "reference", label: "Référence", className: "whitespace-nowrap font-mono text-sm" },
                 { key: "name", label: "Désignation", className: "min-w-48" },
-                { key: "family", label: "Famille" },
+                { key: "family", label: "Famille", choice: true },
                 { key: "stock", label: "Stock", align: "right", type: "number" },
                 { key: "bin", label: "Emplacement", className: "text-sm" },
                 ...(multiSite ? [{ key: "sites", label: "Par site", className: "text-sm text-muted" }] : []),
                 { key: "cost", label: "Coût moyen", align: "right", type: "number" },
-                { key: "level", label: "État" },
+                { key: "level", label: "État", choice: true },
               ]}
               rows={rows.map((p) => ({
                 key: p.id,

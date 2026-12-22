@@ -18,6 +18,8 @@ export type GridColumn = {
   align?: "left" | "right";
   /** number : filtre « >10 », « <=5 »… ; date : tri chronologique, filtre sur la date affichée (« 21/12 »). */
   type?: "text" | "number" | "date";
+  /** Valeurs à choix (statut, type, site…) : le filtre est une liste déroulante des valeurs présentes. */
+  choice?: boolean;
   sortable?: boolean; // par défaut oui
   filterable?: boolean; // par défaut oui
   width?: string;
@@ -64,6 +66,24 @@ export function matchFilter(filter: string, text: string, value: GridValue, type
   const t = fold(text);
   if (f.startsWith("=")) return t === fold(f.slice(1).trim());
   return fold(f).split(/\s+/).every((w) => t.includes(w));
+}
+
+const EMPTY_CHOICE = "(vide)";
+const cellText = (r: GridRow, k: string) => {
+  const v = r.sort[k];
+  return r.text?.[k] ?? (v === null || v === undefined ? "" : String(v));
+};
+
+/** Valeurs proposées dans la liste d'une colonne à choix, dans l'ordre de tri de la colonne, avec leur nombre de lignes. */
+export function choiceOptions(rows: GridRow[], key: string) {
+  const seen = new Map<string, { label: string; sort: GridValue; count: number }>();
+  for (const r of rows) {
+    const label = cellText(r, key).trim();
+    const o = seen.get(label);
+    if (o) o.count++;
+    else seen.set(label, { label, sort: r.sort[key], count: 1 });
+  }
+  return [...seen.values()].sort((a, b) => (a.label === "" ? 1 : b.label === "" ? -1 : compare(a.sort, b.sort) || compare(a.label, b.label)));
 }
 
 /* Mémoire de session : le tableau retrouve son tri et ses filtres après un aller-retour vers une fiche. */
@@ -141,9 +161,7 @@ export function GridTable({
       out = rows.filter((r) =>
         activeFilters.every(([k, f]) => {
           const col = columns.find((c) => c.key === k)!;
-          const v = r.sort[k];
-          const text = r.text?.[k] ?? (v === null || v === undefined ? "" : String(v));
-          return matchFilter(f, text, v, col.type);
+          return matchFilter(f, cellText(r, k), r.sort[k], col.choice ? "text" : col.type);
         }),
       );
     }
@@ -242,7 +260,8 @@ export function GridTable({
             <tr className="border-b border-border">
               {columns.map((c) => (
                 <td key={c.key} className="px-2 pb-1.5">
-                  {c.filterable !== false && (
+                  {c.filterable !== false && c.choice && <ChoiceFilter column={c} rows={rows} value={filters[c.key] ?? ""} onChange={(v) => setFilter(c.key, v)} />}
+                  {c.filterable !== false && !c.choice && (
                     <span className="relative block">
                       <input
                         type="text"
@@ -328,5 +347,32 @@ export function GridTable({
         )}
       </div>
     </div>
+  );
+}
+
+/** Filtre d'une colonne à choix : « Tous » ou une des valeurs présentes (filtre exact « =valeur »). */
+function ChoiceFilter({ column, rows, value, onChange }: { column: GridColumn; rows: GridRow[]; value: string; onChange: (v: string) => void }) {
+  const options = React.useMemo(() => choiceOptions(rows, column.key), [rows, column.key]);
+  const known = value === "" || options.some((o) => `=${o.label}` === value);
+  const active = value.trim() !== "";
+  return (
+    <select
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      aria-label={`Filtrer la colonne ${column.label}`}
+      title="Afficher seulement les lignes ayant cette valeur"
+      className={cn(
+        "h-7 w-full min-w-16 max-w-44 rounded-sm border border-border-input bg-bg px-1 text-sm font-normal text-text max-lg:h-9",
+        active ? "border-accent bg-accent-soft/40" : "text-muted",
+      )}
+    >
+      <option value="">Tous</option>
+      {options.map((o) => (
+        <option key={o.label} value={`=${o.label}`}>
+          {o.label || EMPTY_CHOICE} ({o.count})
+        </option>
+      ))}
+      {!known && <option value={value}>{value.replace(/^=/, "")} (0)</option>}
+    </select>
   );
 }

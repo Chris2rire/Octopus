@@ -110,7 +110,7 @@ export default async function MeterPage({ params }: { params: Promise<{ id: stri
               columns={[
                 { key: "at", label: "Date", type: "date", className: "whitespace-nowrap tabular" },
                 { key: "value", label: "Valeur", align: "right", type: "number" },
-                { key: "by", label: "Par", className: "text-sm text-muted" },
+                { key: "by", label: "Par", choice: true, className: "text-sm text-muted" },
               ]}
               rows={m.readings.map((r) => ({
                 key: r.id,

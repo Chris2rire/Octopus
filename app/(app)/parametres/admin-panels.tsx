@@ -129,10 +129,10 @@ export function UsersPanel({ users, roles, sites }: { users: User[]; roles: { id
           columns={[
             { key: "name", label: "Nom" },
             { key: "login", label: "Identifiant", className: "whitespace-nowrap font-mono text-sm" },
-            { key: "role", label: "Profil" },
+            { key: "role", label: "Profil", choice: true },
             { key: "sites", label: "Sites" },
             { key: "last", label: "Dernière connexion", type: "date", className: "whitespace-nowrap text-muted tabular" },
-            { key: "state", label: "État" },
+            { key: "state", label: "État", choice: true },
             { key: "actions", label: "Actions", sortable: false, filterable: false },
           ]}
           rows={users.map((u) => {

@@ -126,9 +126,9 @@ for (const n of ["mode-operatoire-soupapes.pdf", "repere-soupape.png", "check-li
 }
 await row(p, "Notice constructeur").getByText("Équipement").waitFor();
 // Filtre dans l'en-tête de colonne
-await p.getByRole("textbox", { name: /Filtrer.*Provenance/ }).fill("équip");
+await p.getByRole("combobox", { name: "Filtrer la colonne Provenance" }).selectOption({ label: "Équipement (1)" });
 await p.getByText(/ligne sur 4/).first().waitFor();
-assert((await p.getByRole("row").filter({ hasText: "Plan préventif" }).count()) === 0, "filtre appliqué");
+assert((await p.locator("tbody tr").filter({ hasText: "Plan préventif" }).count()) === 0, "filtre appliqué");
 await p.getByRole("button", { name: "Effacer les filtres" }).click();
 r = await p.request.get(BASE + (await row(p, "repere-soupape.png").getByRole("link", { name: /Consulter/ }).getAttribute("href")));
 assert(r.headers()["content-type"] === "image/png" && /sandbox/.test(r.headers()["content-security-policy"] ?? ""), "image affichée, protégée");
