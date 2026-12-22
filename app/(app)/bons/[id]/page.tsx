@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Info, Printer } from "lucide-react";
 import { can, requirePermission } from "@/lib/auth";
+import { listDocuments } from "@/lib/data/documents";
+import { DocumentsPanel } from "@/components/documents-panel";
 import { allowedTransitions, getWorkOrder, openTimer, techniciansFor } from "@/lib/data/workorders";
 import { sql } from "@/lib/db";
 import { Alert, Breadcrumb, Card, DescriptionList } from "@/components/ui/display";
@@ -20,6 +22,7 @@ const typeTone = { corrective: "accent", preventive: "info", regulatory: "warnin
 const auditLabels: Record<string, string> = {
   create: "Bon de travail créé", update: "Bon de travail modifié", report: "Compte rendu enregistré",
   "labor:add": "Temps saisi", "labor:delete": "Temps supprimé", "preventive:generate": "Créé par le plan préventif",
+  "document:add": "Document joint", "document:remove": "Document retiré",
 };
 const statusWord: Record<string, string> = {
   draft: "brouillon", planned: "planifié", in_progress: "en cours", waiting_parts: "en attente de pièces", done: "terminé", closed: "clôturé", cancelled: "annulé",
@@ -37,20 +40,21 @@ export default async function WorkOrderPage({ params, searchParams }: { params: 
   const [techs, timer, history] = await Promise.all([
     techniciansFor(user, w.siteId),
     openTimer(user),
-    sql<{ at: Date; action: string; user: string | null; reason: string | null }[]>`
-      select a.at, a.action, u.full_name as user, a.changes->>'reason' as reason from audit_log a left join users u on u.id = a.user_id
+    sql<{ at: Date; action: string; user: string | null; reason: string | null; file: string | null }[]>`
+      select a.at, a.action, u.full_name as user, a.changes->>'reason' as reason, a.changes->>'file' as file from audit_log a left join users u on u.id = a.user_id
       where a.entity_type = 'work_order' and a.entity_id = ${w.id} order by a.at desc limit 30`,
   ]);
   const techOptions = techs.map((t) => ({ value: t.id, label: t.fullName }));
   const canSeeParts = can(user, "stock", "read");
   const canMoveParts = can(user, "stock", "create") || can(user, "stock", "update");
-  const [partMoves, pickerParts, siteStores, eqSuggested, planSuggested, steps] = await Promise.all([
+  const [partMoves, pickerParts, siteStores, eqSuggested, planSuggested, steps, docs] = await Promise.all([
     canSeeParts || w.partsCostCents ? workOrderParts(w.id) : Promise.resolve([]),
     canMoveParts && !locked ? partsForPicker(user, { siteId: w.siteId }) : Promise.resolve([]),
     canMoveParts && !locked ? storesFor(user, { siteId: w.siteId }) : Promise.resolve([]),
     canMoveParts && !locked && w.equipmentId ? equipmentParts(user, w.equipmentId) : Promise.resolve([]),
     canMoveParts && !locked && w.preventivePlanId ? planPartsForWorkOrder(w.id) : Promise.resolve([]),
     workOrderSteps(w.id),
+    listDocuments(user, "work_order", w.id),
   ]);
   // Pièces prévues par le plan préventif d'abord, puis la nomenclature de l'équipement.
   const suggested = [...planSuggested, ...eqSuggested.filter((e) => !planSuggested.some((p) => p.id === e.id))];
@@ -133,6 +137,14 @@ export default async function WorkOrderPage({ params, searchParams }: { params: 
               suggested={suggested}
             />
           )}
+          <DocumentsPanel
+            target="work_order"
+            id={w.id}
+            rows={docs.rows}
+            canAdd={docs.canAdd}
+            showOrigin
+            intro={w.preventivePlanId ? "Les documents du plan préventif ont été repris à la création du bon ; ceux de l'équipement sont toujours visibles ici." : w.equipmentId ? "Les documents de l'équipement sont aussi listés ici." : undefined}
+          />
           {locked ? (
             <Card title="Compte rendu">
               {w.report ? <p className="whitespace-pre-line break-words">{w.report}</p> : <p className="text-muted">Pas de compte rendu.</p>}
@@ -205,7 +217,12 @@ export default async function WorkOrderPage({ params, searchParams }: { params: 
                         <span className="font-medium">Bon rouvert</span> (clôturé → terminé)
                         {h.reason && <span className="block text-sm text-muted">Motif : {h.reason}</span>}
                       </>
-                    ) : st ? `Statut : ${statusWord[st[0]] ?? st[0]} → ${statusWord[st[1]] ?? st[1]}` : auditLabels[h.action] ?? h.action}
+                    ) : st ? `Statut : ${statusWord[st[0]] ?? st[0]} → ${statusWord[st[1]] ?? st[1]}` : (
+                      <>
+                        {auditLabels[h.action] ?? h.action}
+                        {h.file && <span className="block break-all text-sm text-muted">{h.file}</span>}
+                      </>
+                    )}
                   </li>
                 );
               })}
@@ -213,7 +230,7 @@ export default async function WorkOrderPage({ params, searchParams }: { params: 
             </ol>
           </Card>
           <p className="flex items-start gap-1.5 text-sm text-muted">
-            <Info className="mt-0.5 size-4 shrink-0" aria-hidden /> Sous-traitance, diagnostic et documents arrivent avec les prochains écrans.
+            <Info className="mt-0.5 size-4 shrink-0" aria-hidden /> Sous-traitance et diagnostic arrivent avec les prochains écrans.
           </p>
         </div>
       </div>

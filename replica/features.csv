@@ -9,10 +9,10 @@ Création rapide de DI depuis l'accueil,accueil,must,yes,yes,S02 S07 | bouton «
 Recherche globale,navigation,must,yes,partial,"S29 | S29 page de résultats (équipements, BT, DI) ; pas encore de palette Ctrl+K"
 Arborescence géographique sites emplacements équipements,patrimoine,must,yes,yes,S03 | S03
 Arborescence fonctionnelle (vue alternative),patrimoine,should,yes,partial,S03 | sous-équipements affichés dans l'arbre et la fiche ; pas de vue fonctionnelle séparée
-Fiche équipement avec onglets,patrimoine,must,yes,partial,"S04 | Général, Historique, Préventif, Pièces ; Documents à venir"
+Fiche équipement avec onglets,patrimoine,must,yes,yes,"S04 | Général, Historique, Préventif, Pièces, Documents"
 Historique des interventions par équipement,patrimoine,must,yes,yes,"S04 | S04 chronologie BT, DI, déplacements"
 Traçabilité des déplacements d'équipement,patrimoine,should,yes,yes,MouvementEquipement | equipment_moves écrit à chaque changement d'emplacement
-Documents et photos joints,patrimoine,must,yes,no,S04 ; amélioration : glisser-déposer et miniatures
+Documents et photos joints,patrimoine,must,yes,yes,"S04, S11, S14 | équipements, plans préventifs, BT ; tableau trié/filtré, consultation PDF/images dans le navigateur ; documents du plan repris sur le BT généré. Reste : glisser-déposer, miniatures"
 Étiquettes QR code des équipements,patrimoine,should,yes,no,S30
 Suivi de l'amortissement,patrimoine,could,yes,no,S04
 Champs personnalisés,patrimoine,could,yes,no,

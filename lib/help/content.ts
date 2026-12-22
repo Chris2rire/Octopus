@@ -287,6 +287,64 @@ export const TOPICS: HelpTopic[] = [
     related: ["parametres"],
   },
   {
+    id: "documents",
+    title: "Documents associés",
+    kind: "guide",
+    summary: "Joindre et consulter des documents sur les équipements, les plans préventifs et les bons de travail.",
+    sections: [
+      {
+        title: "Où les trouver",
+        blocks: [
+          { defs: [
+            ["Équipement", "Onglet « Documents » de la fiche : notices, schémas, plans, photos, certificats."],
+            ["Plan préventif", "Carte « Documents » de la fiche du plan : mode opératoire, check-list, consignes de sécurité."],
+            ["Bon de travail", "Carte « Documents » : ceux joints au bon, ceux repris du plan préventif et ceux de l'équipement. La colonne « Provenance » dit d'où vient chacun."],
+          ] },
+          { p: "Chaque liste est un tableau : cliquez sur un en-tête pour trier, tapez dans la ligne sous les en-têtes pour filtrer." },
+        ],
+      },
+      {
+        title: "Consulter",
+        blocks: [
+          { list: [
+            "« Consulter » ouvre le document dans un nouvel onglet : PDF, images (JPG, PNG…) et fichiers texte.",
+            "Les autres fichiers (Word, Excel, DWG…) se téléchargent avec « Ouvrir » ; votre poste les ouvre avec le logiciel habituel.",
+            "L'icône de téléchargement enregistre une copie sur votre poste.",
+          ] },
+        ],
+      },
+      {
+        title: "Joindre et retirer",
+        blocks: [
+          { steps: [
+            "Sur la fiche, cliquez sur « Joindre ».",
+            "Choisissez un ou plusieurs fichiers (10 au maximum, 20 Mo chacun).",
+            "Donnez un titre si vous le souhaitez (un seul fichier), puis « Joindre ».",
+          ] },
+          { defs: [
+            ["Qui peut joindre", "Équipement : ceux qui modifient les équipements. Plan : ceux qui modifient les plans. BT : les intervenants et responsables, tant que le bon n'est pas clôturé ou annulé."],
+            ["Qui peut retirer", "Les mêmes ; sur un BT, un intervenant ne retire que ce qu'il a joint lui-même, le responsable retire tout."],
+          ] },
+          { warn: "Les programmes et scripts (.exe, .bat, .ps1, .js…) sont refusés. Un même fichier ne peut pas être joint deux fois à la même fiche." },
+        ],
+      },
+      {
+        title: "Plans préventifs et BT",
+        blocks: [
+          { p: "Quand un plan crée un bon de travail à l'approche de l'échéance, ses documents sont repris sur le bon. Le fichier n'est pas copié : il est simplement lié." },
+          { tip: "Un document ajouté au plan plus tard est repris sur les bons suivants, pas sur ceux déjà créés. Retirer un document du plan ne l'enlève pas des bons existants." },
+        ],
+      },
+      {
+        title: "Stockage",
+        blocks: [
+          { p: "Les documents sont enregistrés dans la base d'Octopus : ils sont sauvegardés avec elle chaque nuit. Un fichier qui n'est plus lié à aucune fiche est effacé." },
+        ],
+      },
+    ],
+    related: ["equipement-detail", "plan-detail", "bon-detail"],
+  },
+  {
     id: "glossaire",
     title: "Glossaire",
     kind: "guide",
@@ -615,6 +673,10 @@ export const TOPICS: HelpTopic[] = [
         blocks: [{ p: "Les opérations de la gamme sont à cocher au fur et à mesure. Elles apparaissent aussi sur la fiche imprimée." }],
       },
       {
+        title: "Documents",
+        blocks: [{ p: "Le tableau réunit les documents du bon, ceux repris du plan préventif et ceux de l'équipement (colonne « Provenance »). « Consulter » ouvre un PDF ou une photo ; « Joindre » ajoute une photo de l'intervention, un rapport… tant que le bon n'est pas clôturé." }],
+      },
+      {
         title: "Compte rendu et clôture",
         blocks: [
           { steps: [
@@ -727,6 +789,7 @@ export const TOPICS: HelpTopic[] = [
             ["Historique", "Toutes les interventions clôturées, avec temps et coûts."],
             ["Préventif", "Les plans de l'équipement et ses compteurs ; « Nouveau plan » en crée un directement pour lui."],
             ["Pièces", "La nomenclature : les pièces de rechange qui s'y montent, avec leur stock."],
+            ["Documents", "Notices, schémas, plans, photos, certificats de l'équipement, en tableau. Ils apparaissent aussi sur chacun de ses bons de travail."],
           ] },
           { p: "« Signaler un problème » crée une demande déjà rattachée à l'équipement." },
         ],
@@ -794,6 +857,7 @@ export const TOPICS: HelpTopic[] = [
           { list: [
             "Les prochaines échéances et le BT en cours.",
             "L'historique des BT créés par le plan.",
+            "Les documents du plan (mode opératoire, check-list…) : ils sont repris sur chaque BT créé.",
             "« Suspendre » arrête la création des BT (arrêt de la machine, saison…) ; « Réactiver » la relance.",
           ] },
         ],

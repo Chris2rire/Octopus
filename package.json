@@ -14,7 +14,7 @@
     "db:seed": "tsx --env-file-if-exists=.env.local scripts/seed.ts",
     "db:admin": "node --env-file-if-exists=.env.local scripts/create-admin.mjs",
     "manifest": "git ls-files > windows/fichiers.txt",
-    "test:e2e": "node tests/e2e/parcours.mjs && node tests/e2e/import.mjs && node tests/e2e/planning.mjs && node tests/e2e/intervenants.mjs && node tests/e2e/stock.mjs && node tests/e2e/import-pieces.mjs && node tests/e2e/preventif.mjs && node tests/e2e/import-plans.mjs && node tests/e2e/fiche-bt.mjs && node tests/e2e/modeles-crystal.mjs && node tests/e2e/taches.mjs && node tests/e2e/aide.mjs && node tests/e2e/tableaux.mjs && node tests/e2e/reouverture.mjs",
+    "test:e2e": "node tests/e2e/parcours.mjs && node tests/e2e/import.mjs && node tests/e2e/planning.mjs && node tests/e2e/intervenants.mjs && node tests/e2e/stock.mjs && node tests/e2e/import-pieces.mjs && node tests/e2e/preventif.mjs && node tests/e2e/import-plans.mjs && node tests/e2e/fiche-bt.mjs && node tests/e2e/modeles-crystal.mjs && node tests/e2e/taches.mjs && node tests/e2e/aide.mjs && node tests/e2e/tableaux.mjs && node tests/e2e/reouverture.mjs && node tests/e2e/documents.mjs",
     "build:webpack": "npm run tokens && next build --webpack",
     "test:unit": "node --test --experimental-strip-types tests/unit/preventive.test.mjs tests/unit/schedule.test.mjs tests/unit/help.test.mjs"
   },

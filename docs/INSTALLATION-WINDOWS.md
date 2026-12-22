@@ -159,6 +159,10 @@ Dans **Paramétrage → Éditions** :
 
 Le logo et les modèles sont enregistrés dans la base de données : ils sont compris dans les sauvegardes et ne quittent jamais le serveur.
 
+## Documents associés
+
+Les documents joints aux équipements, aux plans préventifs et aux bons de travail (notices, plans, photos…) sont enregistrés **dans la base de données**, comme le logo : ils sont compris dans la sauvegarde nocturne. Limite : 20 Mo par fichier. Prévoyez la place correspondante sur le disque de la base et des sauvegardes (quelques Go pour plusieurs milliers de documents).
+
 ## En cas de problème
 
 **« Cannot read properties of null (reading 'useContext') » pendant la compilation** : la compilation avait été lancée depuis un chemin écrit avec une autre casse que le vrai dossier (`C:\octopus` au lieu de `C:\Octopus`). Depuis la version du 21/12/2026, les scripts corrigent eux-mêmes la casse et repartent d'une compilation propre : relancez simplement la mise à jour.

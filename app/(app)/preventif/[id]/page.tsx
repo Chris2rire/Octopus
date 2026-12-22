@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { Pencil } from "lucide-react";
 import { can, requirePermission } from "@/lib/auth";
 import { getPlan, todayParis } from "@/lib/data/preventive";
+import { listDocuments } from "@/lib/data/documents";
+import { DocumentsPanel } from "@/components/documents-panel";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Alert, Breadcrumb, Card, DescriptionList } from "@/components/ui/display";
@@ -23,6 +25,7 @@ export default async function PlanPage({ params, searchParams }: { params: Promi
   const canEdit = can(user, "preventive", "update");
   const today = todayParis();
   const doneCount = p.history.filter((h) => h.status === "closed").length;
+  const docs = await listDocuments(user, "preventive_plan", p.id);
 
   return (
     <div className="flex flex-col gap-5">
@@ -134,6 +137,15 @@ export default async function PlanPage({ params, searchParams }: { params: Promi
           </Card>
         </div>
       </div>
+
+      <DocumentsPanel
+        target="preventive_plan"
+        id={p.id}
+        rows={docs.rows}
+        canAdd={docs.canAdd}
+        intro="Ces documents sont repris automatiquement sur chaque BT généré par ce plan (mode opératoire, check-list, consignes…)."
+        removeNote="Le document ne sera plus repris sur les prochains bons. Les bons déjà créés le gardent."
+      />
 
       <Card title={`Historique des interventions${doneCount ? ` (${doneCount} réalisée${doneCount > 1 ? "s" : ""})` : ""}`}>
         {p.history.length === 0 ? (

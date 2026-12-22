@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import type postgres from "postgres";
 import { sql } from "../db";
+import { copyPlanDocuments } from "./documents";
 import { can, visibleSites, type CurrentUser } from "../auth";
 import {
   addPeriods, counterNewBase, isDay, measureOutOfRange, nextCalendarDue, previewDues, type IntervalUnit,
@@ -411,6 +412,7 @@ async function generateOne(tx: Tx, planId: string, today: string, userId: string
   for (const s of steps) {
     await tx`insert into work_order_steps (work_order_id, position, label, duration_minutes) values (${w.id}, ${s.position}, ${s.label}, ${s.durationMinutes})`;
   }
+  await copyPlanDocuments(tx, p.id, w.id);  // documents du plan repris sur le bon
   await tx`insert into audit_log (entity_type, entity_id, action, changes, user_id)
            values ('work_order', ${w.id}, 'preventive:generate', ${sql.json({ planId: p.id })}, ${userId})`;
   await after();

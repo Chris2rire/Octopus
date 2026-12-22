@@ -4,6 +4,8 @@ import { ClipboardList, Inbox, MoveRight, Pencil, Plus } from "lucide-react";
 import { can, requirePermission } from "@/lib/auth";
 import { equipmentHistory, getEquipment } from "@/lib/data/equipment";
 import { equipmentParts } from "@/lib/data/stock";
+import { listDocuments } from "@/lib/data/documents";
+import { DocumentsPanel } from "@/components/documents-panel";
 import { listMeters, listPlans, todayParis } from "@/lib/data/preventive";
 import { NextDue, PlanStatusBadge, triggerLabel } from "../../preventif/plan-ui";
 import { Button } from "@/components/ui/button";
@@ -31,9 +33,10 @@ export default async function EquipmentDetailPage({ params, searchParams }: { pa
   const canSeeParts = can(user, "stock", "read");
   const parts = canSeeParts ? await equipmentParts(user, id) : [];
   const canSeePrev = can(user, "preventive", "read");
-  const [plans, meters] = await Promise.all([
+  const [plans, meters, docs] = await Promise.all([
     canSeePrev ? listPlans(user, { equipmentId: id }) : Promise.resolve([]),
     can(user, "meters", "read") ? listMeters(user, { equipmentId: id }) : Promise.resolve([]),
+    listDocuments(user, "equipment", id),
   ]);
 
   return (
@@ -68,7 +71,7 @@ export default async function EquipmentDetailPage({ params, searchParams }: { pa
 
       <Card>
         <Tabs
-          defaultValue={onglet === "historique" ? "historique" : "general"}
+          defaultValue={onglet === "historique" || onglet === "documents" ? onglet : "general"}
           tabs={[
             {
               value: "general",
@@ -221,7 +224,22 @@ export default async function EquipmentDetailPage({ params, searchParams }: { pa
                 </ul>
               ),
             },
-            { value: "documents", label: "Documents", disabled: true, content: null },
+            {
+              value: "documents",
+              label: "Documents",
+              count: docs.rows.length,
+              content: (
+                <DocumentsPanel
+                  bare
+                  target="equipment"
+                  id={e.id}
+                  rows={docs.rows}
+                  canAdd={docs.canAdd}
+                  title={`Documents de ${e.code}`}
+                  intro="Notices, schémas, plans, certificats… Ils sont aussi visibles depuis chaque bon de travail de l'équipement."
+                />
+              ),
+            },
           ]}
         />
       </Card>

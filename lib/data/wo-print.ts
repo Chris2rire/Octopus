@@ -23,8 +23,9 @@ export async function workOrderSheet(user: CurrentUser, id: string) {
       select u.full_name as name, r.number, r.created_at as at, r.urgency
       from work_requests r join users u on u.id = r.requested_by where r.work_order_id = ${w.id} limit 1`,
     sql<{ fileName: string; sizeBytes: number }[]>`
-      select file_name, size_bytes::float8 as size_bytes from attachments
-      where entity_type = 'work_order' and entity_id = ${w.id} order by created_at`,
+      select coalesce(a.title, d.file_name) as file_name, d.size_bytes::float8 as size_bytes
+      from attachments a join documents d on d.id = a.document_id
+      where a.entity_type = 'work_order' and a.entity_id = ${w.id} order by a.created_at`,
     // Pièces : consommations moins remises en stock, par pièce.
     sql<{ reference: string; name: string; unit: string; quantity: number; amountCents: number }[]>`
       select p.reference, p.name, p.unit,
