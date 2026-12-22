@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/lib/auth";
 import {
-  addLabor, changeStatus, closeSchema, closeWorkOrder, createWorkOrder, deleteLabor, laborSchema, saveReport,
+  addLabor, changeStatus, closeSchema, closeWorkOrder, createWorkOrder, deleteLabor, laborSchema, reopenSchema, reopenWorkOrder, saveReport,
   startTimer, stopTimer, updateWorkOrder, woEditSchema, woSchema, type WoStatus,
 } from "@/lib/data/workorders";
 import { fromLocalInput } from "@/lib/format";
@@ -106,6 +106,17 @@ export async function saveReportAction(id: string, report: string, downtime: str
   const r = await saveReport(user, id, report.trim(), d);
   refresh(id);
   return r;
+}
+
+export async function reopenAction(id: string, reason: string): Promise<{ ok?: boolean; error?: string; errors?: Record<string, string> }> {
+  // Réservé à ceux qui pilotent les BT (création), comme l'annulation.
+  const user = await requirePermission("work_orders", "create");
+  const parsed = reopenSchema.safeParse({ reason });
+  if (!parsed.success) return { errors: flatten(parsed.error.issues) };
+  const r = await reopenWorkOrder(user, id, parsed.data);
+  if ("error" in r) return { error: r.error };
+  refresh(id);
+  return { ok: true };
 }
 
 export async function closeAction(id: string, _: FormState, form: FormData): Promise<FormState> {

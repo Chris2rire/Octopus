@@ -8,7 +8,7 @@ import { Alert, Breadcrumb, Card, DescriptionList } from "@/components/ui/displa
 import { Button } from "@/components/ui/button";
 import { Badge, PriorityIndicator, StatusBadge } from "@/components/ui/badge";
 import { fmtDateTime, fmtMinutes, fmtMoney, toLocalInput, woTypeLabel } from "@/lib/format";
-import { EditWorkOrder, LaborPanel, ReportPanel, StatusActions } from "./wo-panels";
+import { EditWorkOrder, LaborPanel, ReportPanel, StatusActions, ReopenButton } from "./wo-panels";
 import { WorkOrderPartsPanel } from "./parts-panel";
 import { StepsPanel } from "./steps-panel";
 import { planPartsForWorkOrder, workOrderSteps } from "@/lib/data/preventive";
@@ -37,8 +37,8 @@ export default async function WorkOrderPage({ params, searchParams }: { params: 
   const [techs, timer, history] = await Promise.all([
     techniciansFor(user, w.siteId),
     openTimer(user),
-    sql<{ at: Date; action: string; user: string | null }[]>`
-      select a.at, a.action, u.full_name as user from audit_log a left join users u on u.id = a.user_id
+    sql<{ at: Date; action: string; user: string | null; reason: string | null }[]>`
+      select a.at, a.action, u.full_name as user, a.changes->>'reason' as reason from audit_log a left join users u on u.id = a.user_id
       where a.entity_type = 'work_order' and a.entity_id = ${w.id} order by a.at desc limit 30`,
   ]);
   const techOptions = techs.map((t) => ({ value: t.id, label: t.fullName }));
@@ -94,7 +94,13 @@ export default async function WorkOrderPage({ params, searchParams }: { params: 
 
       {locked ? (
         <Alert tone="info" title={w.status === "closed" ? `Bon de travail clôturé le ${fmtDateTime(w.closedAt)} par ${w.closedBy ?? "—"}` : "Bon de travail annulé"}>
-          Il est en lecture seule.
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span>
+              Il est en lecture seule.
+              {w.status === "closed" && manager && " Pour corriger un temps, une pièce ou le compte rendu, rouvrez-le."}
+            </span>
+            {w.status === "closed" && manager && <ReopenButton id={w.id} number={w.number} />}
+          </div>
         </Alert>
       ) : (
         canUpdate && <StatusActions id={w.id} status={w.status} allowed={allowedTransitions(w.status)} canCancel={manager} />
@@ -194,7 +200,12 @@ export default async function WorkOrderPage({ params, searchParams }: { params: 
                 return (
                   <li key={i} className="text-base">
                     <span className="block text-sm text-muted">{fmtDateTime(h.at)} · {h.user ?? "—"}</span>
-                    {st ? `Statut : ${statusWord[st[0]] ?? st[0]} → ${statusWord[st[1]] ?? st[1]}` : auditLabels[h.action] ?? h.action}
+                    {st && st[0] === "closed" ? (
+                      <>
+                        <span className="font-medium">Bon rouvert</span> (clôturé → terminé)
+                        {h.reason && <span className="block text-sm text-muted">Motif : {h.reason}</span>}
+                      </>
+                    ) : st ? `Statut : ${statusWord[st[0]] ?? st[0]} → ${statusWord[st[1]] ?? st[1]}` : auditLabels[h.action] ?? h.action}
                   </li>
                 );
               })}

@@ -427,6 +427,10 @@ export async function onPreventiveClosed(tx: Tx, woId: string) {
     select trigger_kind, reschedule_from as mode, interval_value as value, interval_unit as unit
     from preventive_plans where id = ${w.planId} for update`;
   if (!p) return;
+  // BT rouvert puis clôturé à nouveau alors que le plan a déjà créé un BT plus récent : l'échéance ne bouge plus.
+  const [newer] = await tx`select 1 from work_orders where preventive_plan_id = ${w.planId} and id <> ${woId}
+                           and created_at > (select created_at from work_orders where id = ${woId}) limit 1`;
+  if (newer) return;
   if (p.triggerKind === "calendar" && p.mode === "completion" && p.value && p.unit) {
     const next = addPeriods(w.closedDay, p.value, p.unit);
     await tx`update preventive_plans set next_due_at = ${at8(next)}, anchor_on = ${next}::date, last_done_at = now(), updated_at = now() where id = ${w.planId}`;

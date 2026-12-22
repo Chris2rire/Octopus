@@ -164,7 +164,8 @@ export const TOPICS: HelpTopic[] = [
             ["Annulé", "Abandonné ; il reste visible dans l'historique."],
           ] },
           { p: "Enchaînements possibles : Brouillon → Planifié → En cours ⇄ En attente pièces → Terminé → Clôturé. Un BT terminé peut être remis « En cours » si le travail n'est pas fini. Un BT peut être annulé tant qu'il n'est pas clôturé." },
-          { warn: "Pour clôturer, il faut au moins un temps saisi et un compte rendu. La clôture est définitive : vérifiez les temps et les pièces avant." },
+          { warn: "Pour clôturer, il faut au moins un temps saisi et un compte rendu. Vérifiez les temps et les pièces avant : un BT clôturé n'est plus modifiable." },
+          { p: "Un responsable peut rouvrir un BT clôturé (bouton « Rouvrir le BT », motif obligatoire) pour corriger un temps, une pièce ou le compte rendu. Le BT repasse « Terminé » ; il faut le clôturer à nouveau, et les coûts sont alors recalculés. La réouverture et son motif apparaissent dans le journal du BT." },
         ],
       },
       {
@@ -323,6 +324,7 @@ export const TOPICS: HelpTopic[] = [
         blocks: [
           { defs: [
             ["Je ne vois pas un menu dont parle un collègue.", "Votre profil n'y donne pas accès. Demandez à l'administrateur."],
+            ["J'ai clôturé un BT trop vite.", "Un responsable peut le rouvrir : bouton « Rouvrir le BT » sur la fiche, avec un motif. Corrigez, puis clôturez à nouveau."],
             ["Je ne peux pas clôturer un BT.", "Il faut au moins un temps saisi et un compte rendu, et le BT doit avoir commencé (En cours, En attente pièces ou Terminé)."],
             ["Le chronomètre refuse de démarrer.", "Vous avez déjà un chronomètre ouvert sur un autre BT : arrêtez-le d'abord."],
             ["Un plan préventif ne crée pas de BT.", "Vérifiez qu'il est « Actif », qu'il n'a pas déjà un BT ouvert, et que la tâche planifiée de création est active."],
@@ -620,6 +622,7 @@ export const TOPICS: HelpTopic[] = [
             "« Clôturer le BT » : les chronomètres ouverts sont arrêtés, les coûts figés, et vous pouvez remettre l'équipement en service.",
           ] },
           { warn: "Après la clôture, le BT n'est plus modifiable. Pour un préventif, la clôture calcule la prochaine échéance du plan." },
+          { p: "Une erreur après la clôture ? Un responsable peut cliquer sur « Rouvrir le BT » (dans le bandeau « Bon de travail clôturé ») en indiquant le motif. Le BT repasse « Terminé », se corrige, puis se clôture à nouveau." },
         ],
       },
       {

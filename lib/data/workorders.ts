@@ -281,6 +281,24 @@ export const closeSchema = z.object({
   equipmentBackInService: z.boolean(),
 });
 
+export const reopenSchema = z.object({
+  reason: z.string().trim().min(3, "Indiquez pourquoi le bon est rouvert.").max(500, "500 caractères au maximum."),
+});
+
+/**
+ * Rouvre (déclôture) un BT clôturé : il repasse « Terminé », redevient modifiable (temps, pièces, compte rendu)
+ * et devra être clôturé à nouveau. Les coûts seront recalculés à la nouvelle clôture. Motif obligatoire, tracé au journal.
+ */
+export async function reopenWorkOrder(user: CurrentUser, id: string, input: z.infer<typeof reopenSchema>) {
+  return sql.begin(async (tx) => {
+    const w = await lockWo(tx, user, id);
+    if (w.status !== "closed") return { error: "Seul un bon de travail clôturé peut être rouvert." };
+    await tx`update work_orders set status = 'done', closed_at = null, closed_by = null, updated_at = now() where id = ${id}`;
+    await audit(tx, id, user, "status:closed->done", { reopen: true, reason: input.reason });
+    return { ok: true };
+  });
+}
+
 export async function closeWorkOrder(user: CurrentUser, id: string, input: z.infer<typeof closeSchema>) {
   return sql.begin(async (tx) => {
     const w = await lockWo(tx, user, id);

@@ -87,3 +87,4 @@ Moteur de tâches planifiées (BT préventifs, nettoyages, suivi des sauvegardes
 Aide en ligne en français (guide général + aide par écran),général,should,yes,yes,"bouton « ? » ou F1 sur chaque écran ; sommaire /aide avec recherche ; rubriques filtrées selon le profil"
 Tri et filtre par colonne dans les tableaux,général,should,yes,yes,"clic sur l'en-tête pour trier ; case de filtre sous chaque en-tête ; comparaisons sur les nombres ; mémorisé pendant la session"
 Un seul stock par site (pas de magasins),stock,should,yes,yes,"demande MAGDA : magasins supprimés, stock et emplacement de rangement par pièce ; transferts retirés"
+Rouvrir (déclôturer) un bon de travail clôturé,bons de travail,should,yes,yes,"responsable uniquement, motif obligatoire tracé au journal ; le BT repasse Terminé"

@@ -15,7 +15,7 @@ import { cn } from "@/lib/cn";
 import { fmtDateTime, fmtMinutes, fmtMoney, toLocalInput } from "@/lib/format";
 import type { LaborLine, WoStatus } from "@/lib/data/workorders";
 import {
-  addLaborAction, closeAction, deleteLaborAction, saveReportAction, statusAction, timerAction, updateWorkOrderAction, type FormState,
+  addLaborAction, closeAction, deleteLaborAction, reopenAction, saveReportAction, statusAction, timerAction, updateWorkOrderAction, type FormState,
 } from "../actions";
 import { priorityOptions, typeOptions } from "../work-order-form";
 
@@ -405,7 +405,7 @@ export function ReportPanel({
               busy={pending}
               size="md"
               title="Clôturer le bon de travail"
-              description="Les chronomètres en cours seront arrêtés et les coûts figés. Le BT ne sera plus modifiable."
+              description="Les chronomètres en cours seront arrêtés et les coûts figés. Le BT ne sera plus modifiable (un responsable pourra le rouvrir si besoin)."
               trigger={
                 <Button disabled={!closable} title={closable ? undefined : "Démarrez l'intervention avant de la clôturer."}>
                   <Lock /> Clôturer
@@ -433,5 +433,49 @@ export function ReportPanel({
         </div>
       </div>
     </Card>
+  );
+}
+
+/** Rouvrir (déclôturer) un BT clôturé : motif obligatoire, le BT repasse « Terminé ». */
+export function ReopenButton({ id, number }: { id: string; number: string }) {
+  const router = useRouter();
+  const toast = useToast();
+  const [open, setOpen] = React.useState(false);
+  const [reason, setReason] = React.useState("");
+  const [error, setError] = React.useState<string | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    const r = await reopenAction(id, reason);
+    setBusy(false);
+    if (r.ok) {
+      setOpen(false);
+      toast({ kind: "success", title: `${number} rouvert`, description: "Il est de nouveau modifiable. Pensez à le clôturer à nouveau." });
+      router.refresh();
+    } else setError(r.errors?.reason ?? r.error ?? "Réouverture impossible.");
+  };
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(o) => { setOpen(o); if (o) { setReason(""); setError(null); } }}
+      busy={busy}
+      size="sm"
+      title={`Rouvrir ${number} ?`}
+      description="Le bon repasse « Terminé » : temps, pièces et compte rendu redeviennent modifiables. Il faudra le clôturer à nouveau ; les coûts seront alors recalculés."
+      trigger={<Button variant="secondary"><RotateCcw /> Rouvrir le BT</Button>}
+      footer={
+        <>
+          <DialogClose asChild><Button variant="secondary" disabled={busy}>Annuler</Button></DialogClose>
+          <Button type="submit" form="reopen-form" loading={busy}>Rouvrir le BT</Button>
+        </>
+      }
+    >
+      <form id="reopen-form" onSubmit={submit} noValidate>
+        <Field label="Motif" required error={error ?? undefined} help="Inscrit au journal du bon. Ex. : temps oublié, pièce à ajouter, compte rendu incomplet.">
+          <Textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} autoFocus />
+        </Field>
+      </form>
+    </Dialog>
   );
 }
