@@ -269,6 +269,7 @@ tests/unit/schedule.test.mjs
 tsconfig.json
 windows/backup.ps1
 windows/common.ps1
+windows/fichiers.txt
 windows/install.ps1
 windows/restore.ps1
 windows/run.ps1
