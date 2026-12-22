@@ -84,3 +84,4 @@ Import des plans préventifs (Excel / CSV),préventif,should,yes,yes,"vérificat
 Fiche bon de travail imprimable (A4 / PDF),bons de travail,must,yes,yes,"S11 > Imprimer le BT : arborescence, opérations à cocher, main-d'œuvre, pièces, totaux, compte rendu, visas ; lignes à remplir à la main si le BT est ouvert"
 Bibliothèque des modèles Crystal Reports (.rpt) avec versions,paramétrage,could,no,yes,"Paramétrage > Éditions ; nom du modèle et version en pied de l'édition liée ; les .rpt ne sont pas exécutés"
 Moteur de tâches planifiées (BT préventifs, nettoyages, suivi des sauvegardes),paramétrage,should,yes,yes,"Pilotage > Tâches planifiées : fréquence réglable, lancer maintenant, activer/désactiver, historique ; heure de Paris"
+Aide en ligne en français (guide général + aide par écran),général,should,yes,yes,"bouton « ? » ou F1 sur chaque écran ; sommaire /aide avec recherche ; rubriques filtrées selon le profil"

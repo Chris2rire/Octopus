@@ -131,6 +131,10 @@ powershell -ExecutionPolicy Bypass -File .\windows\restore.ps1 -File "C:\Octopus
 - Le fichier `C:\Octopus\windows\octopus.env` contient le mot de passe de la base. Seuls les administrateurs et le compte SYSTEM peuvent le lire.
 - Le pare-feu n'ouvre le port qu'aux réseaux « Domaine » et « Privé », jamais au réseau « Public ».
 
+## Aide en ligne
+
+Chaque écran d'Octopus a son aide : bouton **?** en haut à droite, ou touche **F1**. Le guide complet (comprendre Octopus, premiers pas selon le profil, préventif, stock, paramétrage, exploitation) est dans le menu du compte › **Aide et guide d'utilisation**, ou à l'adresse `/aide`.
+
 ## Tâches planifiées
 
 Octopus lance lui-même ses tâches régulières, sans tâche Windows supplémentaire. Elles se règlent dans **Pilotage → Tâches planifiées** (profil administrateur) : fréquence (intervalle, certains jours à une heure donnée, une fois par mois), activation, lancement immédiat, historique des exécutions.

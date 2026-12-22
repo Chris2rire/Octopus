@@ -4,9 +4,10 @@ import { OctopusLogo } from "@/components/logo";
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { HelpPanel } from "@/components/help/help-panel";
 import {
   BarChart3, Boxes, CalendarDays, ClipboardList, Factory, Inbox, LayoutDashboard, Menu as MenuIcon,
-  Package, Plus, Search, Settings, ShoppingCart, Users, Wrench, Gauge, ChevronsLeft, ChevronsRight, LogOut, X, UserRound, ListChecks, CalendarClock } from "lucide-react";
+  Package, Plus, Search, Settings, ShoppingCart, Users, Wrench, Gauge, ChevronsLeft, ChevronsRight, LogOut, X, UserRound, ListChecks, CalendarClock, BookOpen } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { Button, IconButton } from "./ui/button";
 import { Menu, MenuItem, MenuSeparator } from "./ui/overlays";
@@ -141,6 +142,7 @@ export function AppShell({
             </label>
           </form>
           <div className="ml-auto flex items-center gap-1">
+            <HelpPanel />
             {canRequest && (
               <Button asChild className="max-sm:hidden">
                 <Link href="/demandes/nouvelle">
@@ -165,6 +167,9 @@ export function AppShell({
               <MenuSeparator />
               <MenuItem icon={<UserRound />} onSelect={() => router.push("/mon-compte")}>
                 Mon compte
+              </MenuItem>
+              <MenuItem icon={<BookOpen />} onSelect={() => router.push("/aide")}>
+                Aide et guide d&apos;utilisation
               </MenuItem>
               <MenuItem icon={<LogOut />} onSelect={() => logoutAction?.()}>
                 Se déconnecter
