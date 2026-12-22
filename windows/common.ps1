@@ -117,6 +117,38 @@ function Wait-Healthy([int]$Port, [int]$Seconds = 90) {
 }
 
 # Compilation : dépendances, build Next.js en mode autonome, copie des fichiers statiques.
+# Supprime les fichiers de code retirés d'une version à l'autre : décompresser une mise à jour par-dessus
+# l'ancien dossier ajoute et remplace des fichiers, mais n'efface jamais ceux qui ont disparu.
+# windows\fichiers.txt (fourni dans chaque archive) liste tous les fichiers de la version ; dans les dossiers
+# de code ci-dessous, tout fichier absent de cette liste est supprimé. Les réglages, journaux, sauvegardes,
+# node_modules et .next ne sont jamais touchés.
+function Remove-ObsoleteFiles {
+    $manifest = Join-Path $Root "windows\fichiers.txt"
+    if (-not (Test-Path -LiteralPath $manifest)) { return }
+    $known = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($line in [System.IO.File]::ReadAllLines($manifest)) {
+        $l = $line.Trim()
+        if ($l) { [void]$known.Add($l.Replace('/', [System.IO.Path]::DirectorySeparatorChar)) }
+    }
+    $removed = 0
+    foreach ($dir in @("app", "components", "lib", "db", "scripts", "tests", "public")) {
+        $base = Join-Path $Root $dir
+        if (-not (Test-Path -LiteralPath $base)) { continue }
+        foreach ($f in Get-ChildItem -LiteralPath $base -Recurse -File -Force) {
+            $rel = $f.FullName.Substring($Root.Length).TrimStart([System.IO.Path]::DirectorySeparatorChar)
+            if (-not $known.Contains($rel)) {
+                Remove-Item -LiteralPath $f.FullName -Force
+                $removed++
+            }
+        }
+        # Dossiers devenus vides (du plus profond au plus haut).
+        Get-ChildItem -LiteralPath $base -Recurse -Directory -Force | Sort-Object { $_.FullName.Length } -Descending | ForEach-Object {
+            if (-not (Get-ChildItem -LiteralPath $_.FullName -Force)) { Remove-Item -LiteralPath $_.FullName -Force }
+        }
+    }
+    if ($removed -gt 0) { Write-Ok "$removed fichier(s) d'une version précédente supprimé(s)" }
+}
+
 function Build-Octopus {
     Push-Location -LiteralPath $Root
     $savedCwd = [System.Environment]::CurrentDirectory
@@ -128,6 +160,7 @@ function Build-Octopus {
     Remove-Item env:npm_config_production -ErrorAction SilentlyContinue
     Remove-Item env:npm_config_omit -ErrorAction SilentlyContinue
     try {
+        Remove-ObsoleteFiles
         $env:NEXT_TELEMETRY_DISABLED = "1"
         $env:PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD = "1"
         Invoke-Checked "npm.cmd" @("ci", "--include=dev", "--include=optional", "--no-audit", "--no-fund") "installation des dépendances (npm ci)"

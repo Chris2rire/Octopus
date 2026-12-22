@@ -172,3 +172,7 @@ Le logo et les modèles sont enregistrés dans la base de données : ils sont co
 | Échec pendant « npm ci » | Pas d'accès à Internet, ou proxy d'entreprise. | Vérifier l'accès à `registry.npmjs.org` ; avec un proxy : `npm config set proxy http://proxy:port` puis `npm config set https-proxy http://proxy:port`. |
 | La page ne s'ouvre pas depuis les postes, mais `http://localhost` fonctionne sur le serveur | Pare-feu ou nom de serveur. | Essayer l'adresse IP ; vérifier que le réseau du serveur est en profil « Domaine » ou « Privé ». |
 | « Une erreur est survenue » dans Octopus | Voir le journal. | Dernier fichier `*_erreurs.log` dans `C:\Octopus\logs`. |
+
+### « Module … has no exported member » pendant la mise à jour
+
+Un fichier d'une ancienne version est resté dans le dossier (décompresser une archive ne supprime jamais les fichiers retirés). Depuis la version du 22/12/2026, `update.ps1` supprime lui-même ces fichiers grâce à la liste `windows\fichiers.txt`. Pour une mise à jour faite avec un script plus ancien, supprimez le dossier indiqué dans le message (par exemple `Remove-Item -LiteralPath "C:\Octopus\app\(app)\parametres\magasins" -Recurse -Force`) puis relancez `update.ps1`.
